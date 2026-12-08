@@ -20,7 +20,7 @@ export const AI_PROMPT_VERSION = 'v2';
  * 過去の版の作り手は残さない(返答の見本だけを貼られうる入力として残す)。
  * @type {Readonly<Record<string, (words: readonly string[], examples: boolean) => string>>}
  */
-export const PROMPTS = Object.freeze({ [AI_PROMPT_VERSION]: promptV2, 'de/v1': promptDeV1 });
+export const PROMPTS = Object.freeze({ [AI_PROMPT_VERSION]: promptV2, 'de/v2': promptDeV2 });
 
 /**
  * @typedef {object} AiPromptOptions
@@ -100,18 +100,22 @@ function promptV2(words, examples) {
 }
 
 /**
- * ドイツ語の依頼文 de/v1(新LP版。学習ポータル 改善計画 項目37「AI への依頼文(ドイツ語)」が草案。全文は tests/core/fixtures/ai/prompt_de_v1*.txt)。
+ * ドイツ語の依頼文 de/v2(新LP版。中級〜上級(B1〜C1)向けにし、補足に語形成・語の一族・同族語・結びつき・使い分け・文体を
+ * 見出し付きで書かせる。列は de/v1 と同じ 8 列で、増えた情報は補足の 1 欄に収める(列が 8 を超えると AI が列をずらしやすい)。
+ * 学習ポータル Handoff「ドイツ語_単語帳プロンプトの中上級化と語形成」。全文は tests/core/fixtures/ai/prompt_de_v2*.txt。
+ * de/v1 の全文 prompt_de_v1*.txt は、de/v1 への返答の見本が指すので残す)。
  * 列の並びはドイツ語の設定の columns から作る(取り込みの列と食い違わないように)。
  * @param {readonly string[]} words
  * @param {boolean} examples
  * @returns {string}
  */
-function promptDeV1(words, examples) {
+function promptDeV2(words, examples) {
   const labels = LANGS.de.columns.map((c) => (!examples && (c.field === 'ex' || c.field === 'exJa') ? '' : c.label));
   // 空欄にさせる列は名前を書かず、区切りだけを残す(英語の v2 の「見出し語 | 品詞 | 意味 | | | 補足」と同じ書き方)
   const cols = labels.join(' | ').replace(/ {2,}/g, ' ');
   const lines = [
-    '次のドイツ語の単語・表現について、ドイツ語学習(初級〜中級)用の単語カードを作ってください。',
+    '次のドイツ語の単語・表現について、ドイツ語学習(中級〜上級。CEFR の B1〜C1)用の単語カードを作ってください。',
+    '訳語を覚えるだけでなく、語を部品に分け、部品の意味から語全体の意味を組み立てて覚えられるカードにします。',
     '',
     '【答え方】',
     '- 全体を 1 つのコードブロック(```)に入れてください。コードブロックの外には何も書かないでください。',
@@ -130,12 +134,23 @@ function promptDeV1(words, examples) {
     '- 意味: 日本語で短く。意味が複数あれば「、」で区切ります。品詞が複数ある語は「(形)速い ／ (副)速く」のように「 ／ 」で分け、それぞれの頭に品詞を半角かっこで付けます。',
   ];
   if (examples) {
-    lines.push('- 例文: 初級〜中級の短いドイツ語の文を 1 つ。', '- 例文の和訳: 例文の日本語訳。');
+    lines.push(
+      '- 例文: B1〜C1 の水準の自然なドイツ語の文を 1 つ。その語がよく組む語と一緒に使い、新聞・本・会話に実際に出てきそうな文にします。「Das ist ein Hund.」のような、訳語を当てはめるだけの短い文にはしないでください。',
+      '- 例文の和訳: 例文の自然な日本語訳。',
+    );
   } else {
     lines.push('- 例文と例文の和訳は空欄にしてください(区切りの「|」は残します)。');
   }
   lines.push(
-    '- 補足: 前置詞との結び付き(auf + 4格 warten など)、男性弱変化名詞の 2 格(des Studenten など)、よく使う形。無ければ空欄にしてください。',
+    '- 補足: 次の見出しの項目を、この順に、当てはまるものだけ書きます。見出しは【 】で囲み、項目の間は半角スペース 1 つで区切ります(改行しないでください)。どれも当てはまらなければ空欄にしてください。',
+    '  - 【語形成】語を部品に分け、部品ごとに意味を半角かっこで添えて「+」でつなぎます(例: Verkehr(交通) + -s-(つなぎ) + Unfall(事故))。部品がさらに分かれるなら 1 段だけ続けます(例: Verkehr = ver- + kehren(向きを変える))。複合語は、性が最後の語で決まること(例: der Unfall → der Verkehrsunfall)と、つなぎの要素(-s- -es- -n- -en- -er- など)の有無を書きます。接頭辞・接尾辞は働きも書きます(例: -ung は動詞から名詞を作る)。動詞は分離動詞か非分離動詞かも書きます。部品に分かれない語には書きません。',
+    '  - 【語の一族】同じ語幹から出る語を 2〜4 語、意味を半角かっこで添えて(例: fahren → Fahrt(旅行)、Fahrer(運転手)、erfahren(経験する)、Erfahrung(経験))。',
+    '  - 【同族語】英語の同族語や、日本語に入った外来語(例: Haus と英語の house、Arbeit とアルバイト)。',
+    '  - 【結びつき】よく組む語(コロケーション)、前置詞との結び付きと格(例: auf + 4格 warten)、再帰動詞としての使い方。',
+    '  - 【使い分け】似た語との意味や使い方の違い、反意語。',
+    '  - 【文体】書き言葉・話し言葉・硬い・くだけた・地域(オーストリア・スイスなど)の別。どの場面でも使える語には書きません。',
+    '  - 【変化の注意】男性弱変化名詞の 2 格(例: des Studenten)など、「変化」の列に書けない注意。',
+    '- 語形成・語の一族・同族語は、辞書(DWDS・Duden など)で広く認められている説明だけを書いてください。確かでないもの・説の分かれるものは書かないでください。部品の元の意味が今の意味から離れているときは「(元は「…」の意)」と添えてください。',
     '',
     '【語の一覧】',
     ...words,

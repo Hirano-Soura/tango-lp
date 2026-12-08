@@ -99,7 +99,7 @@ export const LANGS = Object.freeze({
       { field: 'note', label: '補足' },
     ]),
     fields: Object.freeze(['gender', 'case', 'plural', 'pres3', 'past', 'aux', 'pp', 'comp', 'sup']),
-    prompt: 'de/v1',
+    prompt: 'de/v2',
     speech: Object.freeze({ prefix: 'de', regions: Object.freeze(['de-de', 'de-at', 'de-ch']), addHint: 'ドイツ語(ドイツ)' }),
     dbName: 'tango-lp-de',
     articles: Object.freeze({ der: 'm', die: 'f', das: 'n' }),

@@ -1,4 +1,4 @@
-// ドイツ語のデータ: 性・格支配・変化・語の鍵・依頼文 de/v1(学習ポータル 改善計画 項目37 第4a段)。
+// ドイツ語のデータ: 性・格支配・変化・語の鍵・依頼文 de/v1・de/v2(学習ポータル 改善計画 項目37 第4a段)。
 // 規則は core/inflection.js と Docs/26_Languages.md §4。英語の挙動が変わらないことは langLayer.test.js と授業版から引き継いだ検査が見る。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -146,22 +146,40 @@ test('確認表: 同じ語(性まで同じ)の空いた変化だけを埋める'
   assert.deepEqual(applyImport(book, confirmPlan(again)).words, [{ en: 'Hund', pos: '名', gender: 'm', ja: '犬', plural: 'Hunde' }]);
 });
 
-// --- 依頼文 de/v1 -----------------------------------------------------------------
+// --- 依頼文 de/v2 -----------------------------------------------------------------
 
 const PINNED = ['Hund', 'See', 'fahren', 'ankommen', 'sich freuen', 'groß', 'Eltern', 'warten'];
 /** @param {string} f */
 const fixture = (f) => readFileSync(new URL('./fixtures/ai/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, '');
 
-test('依頼文 de/v1 の文面は固定してある(文面を変えたら版を上げ、新しい版の全文を足す)', () => {
-  assert.equal(DE.prompt, 'de/v1');
-  assert.equal(aiPrompt(PINNED, { lang: DE }), fixture('prompt_de_v1.txt'));
-  assert.equal(aiPrompt(PINNED, { lang: DE, examples: false }), fixture('prompt_de_v1_noex.txt'));
+test('依頼文 de/v2 の文面は固定してある(文面を変えたら版を上げ、新しい版の全文を足す)', () => {
+  assert.equal(DE.prompt, 'de/v2');
+  assert.equal(aiPrompt(PINNED, { lang: DE }), fixture('prompt_de_v2.txt'));
+  assert.equal(aiPrompt(PINNED, { lang: DE, examples: false }), fixture('prompt_de_v2_noex.txt'));
 });
 
-test('依頼文 de/v1 の列の並びは、ドイツ語の取り込みの列と同じ(見出し行として読み飛ばされる)', () => {
+test('依頼文 de/v2 の列の並びは、ドイツ語の取り込みの列と同じ(見出し行として読み飛ばされる)', () => {
   for (const examples of [true, false]) {
     const cols = /** @type {RegExpExecArray} */ (/「(見出し語 \|[^」]*)」/.exec(aiPrompt(['x'], { lang: DE, examples })))[1];
     assert.equal(cols.split('|').length, DE.columns.length);
     assert.equal(de(cols).rows[0].skipped, '見出し行');
   }
+});
+
+test('依頼文 de/v2 の補足(語形成・結びつきなど)は、見出し付きの項目のまま補足の 1 欄に収まり、ほかの列をずらさない', () => {
+  // 見本は開発中のセッションの返答(replies.json の standIn)。補足が長くても列がずれれば、性・変化・例文が崩れる
+  const rows = planImport([], de(fixture('claude_de_v2_session.txt'))).rows.filter((r) => r.action === 'add');
+  const words = rows.map((r) => /** @type {Word} */ (r.word));
+  assert.equal(words.length, 7);
+  for (const w of words) {
+    assert.match(w.note ?? '', /^【語形成】/, `${w.en}: 補足が【語形成】で始まらない`);
+    assert.ok(!/\n/.test(w.note ?? ''), `${w.en}: 補足に改行がある`);
+    assert.match(w.ex ?? '', /^[A-ZÄÖÜ].*[.!?]$/, `${w.en}: 例文がドイツ語の 1 文でない(列がずれた)`);
+  }
+  const v = /** @type {Word} */ (words.find((w) => w.en === 'Verkehrsunfall'));
+  assert.equal(v.gender, 'm');
+  assert.equal(v.plural, 'Verkehrsunfälle');
+  assert.match(v.note ?? '', /der Unfall → der Verkehrsunfall/);
+  const s = /** @type {Word} */ (words.find((w) => w.en === 'vorschlagen'));
+  assert.deepEqual([s.case, s.pres3, s.aux, s.pp], ['3格4格', 'schlägt vor', 'haben', 'vorgeschlagen']);
 });

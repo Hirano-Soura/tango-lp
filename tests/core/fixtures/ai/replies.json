@@ -51,5 +51,17 @@
     "examples": true,
     "words": ["Hund", "See", "fahren", "ankommen", "sich freuen", "groß", "Eltern", "warten"],
     "lang": "de"
+  },
+  {
+    "file": "claude_de_v2_session.txt",
+    "provider": "Claude",
+    "model": "開発中のセッションのモデル",
+    "via": "Claude Code のセッションが依頼文 de/v2 に答えたもの。語源の記述を DWDS の語源辞典(Pfeifer)と照らし、食い違った 3 か所(Unfall の un-・erfahren の元の意味・vorschlagen の元の意味)を直してから保存",
+    "standIn": "開発中のセッションで書いた返答(学生と同じアプリではない)。依頼文 de/v2 の補足の書き方(見出し付きの項目を 1 行に)が取り込めるかと、語源の誤りの出方を見る確認用",
+    "date": "2026-12-08",
+    "promptVersion": "de/v2",
+    "examples": true,
+    "words": ["Verkehrsunfall", "Fahrkarte", "Erfahrung", "Zusammenhang", "vorschlagen", "sich verlassen", "unverzichtbar"],
+    "lang": "de"
   }
 ]
