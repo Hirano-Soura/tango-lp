@@ -23,7 +23,7 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'ai');
  * @property {string} date 採った日
  * @property {string} promptVersion どの版の依頼文への返答か
  * @property {boolean} examples 例文も頼んだか
- * @property {string[]} words 頼んだ語
+ * @property {string[]} words 返答の見出し語(頼んだ語。依頼文が綴りの誤りを直させた語は、直した綴り)
  * @property {string} [lang] 語の言語(core/lang.js の ID。無ければ英語)。新LP版でドイツ語を足した
  */
 
