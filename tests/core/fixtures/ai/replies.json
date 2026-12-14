@@ -63,5 +63,17 @@
     "examples": true,
     "words": ["Verkehrsunfall", "Fahrkarte", "Erfahrung", "Zusammenhang", "vorschlagen", "sich verlassen", "unverzichtbar"],
     "lang": "de"
+  },
+  {
+    "file": "claude_de_v3_session.txt",
+    "provider": "Claude",
+    "model": "開発中のセッションのモデル",
+    "via": "Claude Code のセッションで、de/v2 の代用見本の 7 列に、de/v3 の書き方で書いた補足を足して組んだもの(依頼文 de/v3 への返答をそのまま保存したものではない)",
+    "standIn": "開発中のセッションで書いた返答(学生と同じアプリではない)。依頼文 de/v3 の補足の書き方(短い札と「／」の区切り、多くても 3 項目)が取り込めるかを見る確認用",
+    "date": "2026-12-14",
+    "promptVersion": "de/v3",
+    "examples": true,
+    "words": ["Verkehrsunfall", "Fahrkarte", "Erfahrung", "Zusammenhang", "vorschlagen", "sich verlassen", "unverzichtbar"],
+    "lang": "de"
   }
 ]
