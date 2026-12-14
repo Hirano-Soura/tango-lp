@@ -1,4 +1,4 @@
-// ドイツ語のデータ: 性・格支配・変化・語の鍵・依頼文 de/v1・de/v2(学習ポータル 改善計画 項目37 第4a段)。
+// ドイツ語のデータ: 性・格支配・変化・語の鍵・依頼文 de/v1・de/v2・de/v3(学習ポータル 改善計画 項目37 第4a段)。
 // 規則は core/inflection.js と Docs/26_Languages.md §4。英語の挙動が変わらないことは langLayer.test.js と授業版から引き継いだ検査が見る。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -146,19 +146,19 @@ test('確認表: 同じ語(性まで同じ)の空いた変化だけを埋める'
   assert.deepEqual(applyImport(book, confirmPlan(again)).words, [{ en: 'Hund', pos: '名', gender: 'm', ja: '犬', plural: 'Hunde' }]);
 });
 
-// --- 依頼文 de/v2 -----------------------------------------------------------------
+// --- 依頼文 de/v3 -----------------------------------------------------------------
 
 const PINNED = ['Hund', 'See', 'fahren', 'ankommen', 'sich freuen', 'groß', 'Eltern', 'warten'];
 /** @param {string} f */
 const fixture = (f) => readFileSync(new URL('./fixtures/ai/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, '');
 
-test('依頼文 de/v2 の文面は固定してある(文面を変えたら版を上げ、新しい版の全文を足す)', () => {
-  assert.equal(DE.prompt, 'de/v2');
-  assert.equal(aiPrompt(PINNED, { lang: DE }), fixture('prompt_de_v2.txt'));
-  assert.equal(aiPrompt(PINNED, { lang: DE, examples: false }), fixture('prompt_de_v2_noex.txt'));
+test('依頼文 de/v3 の文面は固定してある(文面を変えたら版を上げ、新しい版の全文を足す)', () => {
+  assert.equal(DE.prompt, 'de/v3');
+  assert.equal(aiPrompt(PINNED, { lang: DE }), fixture('prompt_de_v3.txt'));
+  assert.equal(aiPrompt(PINNED, { lang: DE, examples: false }), fixture('prompt_de_v3_noex.txt'));
 });
 
-test('依頼文 de/v2 の列の並びは、ドイツ語の取り込みの列と同じ(見出し行として読み飛ばされる)', () => {
+test('依頼文 de/v3 の列の並びは、ドイツ語の取り込みの列と同じ(見出し行として読み飛ばされる)', () => {
   for (const examples of [true, false]) {
     const cols = /** @type {RegExpExecArray} */ (/「(見出し語 \|[^」]*)」/.exec(aiPrompt(['x'], { lang: DE, examples })))[1];
     assert.equal(cols.split('|').length, DE.columns.length);
@@ -166,7 +166,7 @@ test('依頼文 de/v2 の列の並びは、ドイツ語の取り込みの列と�
   }
 });
 
-test('依頼文 de/v2 の補足(語形成・結びつきなど)は、見出し付きの項目のまま補足の 1 欄に収まり、ほかの列をずらさない', () => {
+test('前の版 de/v2 への返答(見出し付きの長い補足)も、補足の 1 欄に収まり、ほかの列をずらさない', () => {
   // 見本は開発中のセッションの返答(replies.json の standIn)。補足が長くても列がずれれば、性・変化・例文が崩れる
   const rows = planImport([], de(fixture('claude_de_v2_session.txt'))).rows.filter((r) => r.action === 'add');
   const words = rows.map((r) => /** @type {Word} */ (r.word));
@@ -182,4 +182,39 @@ test('依頼文 de/v2 の補足(語形成・結びつきなど)は、見出し�
   assert.match(v.note ?? '', /der Unfall → der Verkehrsunfall/);
   const s = /** @type {Word} */ (words.find((w) => w.en === 'vorschlagen'));
   assert.deepEqual([s.case, s.pres3, s.aux, s.pp], ['3格4格', 'schlägt vor', 'haben', 'vorgeschlagen']);
+});
+
+/**
+ * de/v3 の補足の形に合わないところ(合っていれば空文字)。依頼文の指示(【 】の見出しを使わない・
+ * 「／」で区切って多くても 3 項目・80 字程度まで)を、AI の揺れを見込んで 120 字までとして見る。
+ * 補足の中の改行は行を分けてしまい補足には残らないので、ここでは見ず、語数(7 語)の一致で見る。
+ * @param {string} note
+ */
+const v3NoteProblem = (note) => {
+  if (/[【】]/.test(note)) return '【 】の見出しがある';
+  if (note.split('／').length > 3) return '項目が 3 つを超える';
+  if ([...note].length > 120) return `長すぎる(${[...note].length} 字)`;
+  return '';
+};
+
+test('依頼文 de/v3 への返答の補足は、短い札と「／」の区切りで 3 項目・120 字までに収まり、ほかの列をずらさない', () => {
+  // 見本は開発中のセッションの返答(replies.json の standIn)。補足以外の列は de/v2 の見本と同じ値
+  const rows = planImport([], de(fixture('claude_de_v3_session.txt'))).rows.filter((r) => r.action === 'add');
+  const ws = rows.map((r) => /** @type {Word} */ (r.word));
+  assert.equal(ws.length, 7);
+  for (const w of ws) {
+    assert.equal(v3NoteProblem(w.note ?? ''), '', `${w.en}: 補足が de/v3 の形でない`);
+    assert.match(w.ex ?? '', /^[A-ZÄÖÜ].*[.!?]$/, `${w.en}: 例文がドイツ語の 1 文でない(列がずれた)`);
+  }
+  const s = /** @type {Word} */ (ws.find((w) => w.en === 'vorschlagen'));
+  assert.deepEqual([s.case, s.pres3, s.aux, s.pp], ['3格4格', 'schlägt vor', 'haben', 'vorgeschlagen']);
+  assert.match(s.note ?? '', /^語形成: vor-\(前へ\) \+ schlagen\(打つ\)、分離／/);
+});
+
+test('陽性対照: de/v3 の補足の検査は、de/v2 の見出し付きの長い補足をすべて形に合わないと判定する', () => {
+  const ws = words(de(fixture('claude_de_v2_session.txt')));
+  assert.equal(ws.length, 7);
+  for (const w of ws) assert.notEqual(v3NoteProblem(w.note ?? ''), '', `${w.en}: de/v2 の補足を見逃した`);
+  assert.match(v3NoteProblem('a／b／c／d'), /3 つを超える/);
+  assert.match(v3NoteProblem('あ'.repeat(121)), /長すぎる/);
 });

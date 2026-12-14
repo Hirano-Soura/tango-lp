@@ -20,7 +20,7 @@ export const AI_PROMPT_VERSION = 'v2';
  * 過去の版の作り手は残さない(返答の見本だけを貼られうる入力として残す)。
  * @type {Readonly<Record<string, (words: readonly string[], examples: boolean) => string>>}
  */
-export const PROMPTS = Object.freeze({ [AI_PROMPT_VERSION]: promptV2, 'de/v2': promptDeV2 });
+export const PROMPTS = Object.freeze({ [AI_PROMPT_VERSION]: promptV2, 'de/v3': promptDeV3 });
 
 /**
  * @typedef {object} AiPromptOptions
@@ -100,16 +100,17 @@ function promptV2(words, examples) {
 }
 
 /**
- * ドイツ語の依頼文 de/v2(新LP版。中級〜上級(B1〜C1)向けにし、補足に語形成・語の一族・同族語・結びつき・使い分け・文体を
- * 見出し付きで書かせる。列は de/v1 と同じ 8 列で、増えた情報は補足の 1 欄に収める(列が 8 を超えると AI が列をずらしやすい)。
- * 学習ポータル Handoff「ドイツ語_単語帳プロンプトの中上級化と語形成」。全文は tests/core/fixtures/ai/prompt_de_v2*.txt。
- * de/v1 の全文 prompt_de_v1*.txt は、de/v1 への返答の見本が指すので残す)。
+ * ドイツ語の依頼文 de/v3(新LP版。中級〜上級(B1〜C1)向け。列は de/v1・de/v2 と同じ 8 列)。
+ * de/v2 は補足に見出し付きの 7 項目(語の一族・同族語・文体など)を書かせ、1 語の補足が数百字になって
+ * 1 行で出す補足欄(学習のカードの裏・単語帳の一覧)では読めなかった。de/v3 は英語の v2 への返答(claude_v2_session.txt)と同じく「名詞形: …」の短い札と「／」の区切りにし、
+ * 語形成(部品と意味)・変化の注意・よく使う形・関連語を多くても 3 項目、80 字程度までに絞る(語源・同族語・文体は書かせない)。
+ * 全文は tests/core/fixtures/ai/prompt_de_v3*.txt。前の版の全文 prompt_de_v1*.txt・prompt_de_v2*.txt は、その版への返答の見本が指すので残す。
  * 列の並びはドイツ語の設定の columns から作る(取り込みの列と食い違わないように)。
  * @param {readonly string[]} words
  * @param {boolean} examples
  * @returns {string}
  */
-function promptDeV2(words, examples) {
+function promptDeV3(words, examples) {
   const labels = LANGS.de.columns.map((c) => (!examples && (c.field === 'ex' || c.field === 'exJa') ? '' : c.label));
   // 空欄にさせる列は名前を書かず、区切りだけを残す(英語の v2 の「見出し語 | 品詞 | 意味 | | | 補足」と同じ書き方)
   const cols = labels.join(' | ').replace(/ {2,}/g, ' ');
@@ -142,15 +143,12 @@ function promptDeV2(words, examples) {
     lines.push('- 例文と例文の和訳は空欄にしてください(区切りの「|」は残します)。');
   }
   lines.push(
-    '- 補足: 次の見出しの項目を、この順に、当てはまるものだけ書きます。見出しは【 】で囲み、項目の間は半角スペース 1 つで区切ります(改行しないでください)。どれも当てはまらなければ空欄にしてください。',
-    '  - 【語形成】語を部品に分け、部品ごとに意味を半角かっこで添えて「+」でつなぎます(例: Verkehr(交通) + -s-(つなぎ) + Unfall(事故))。部品がさらに分かれるなら 1 段だけ続けます(例: Verkehr = ver- + kehren(向きを変える))。複合語は、性が最後の語で決まること(例: der Unfall → der Verkehrsunfall)と、つなぎの要素(-s- -es- -n- -en- -er- など)の有無を書きます。接頭辞・接尾辞は働きも書きます(例: -ung は動詞から名詞を作る)。動詞は分離動詞か非分離動詞かも書きます。部品に分かれない語には書きません。',
-    '  - 【語の一族】同じ語幹から出る語を 2〜4 語、意味を半角かっこで添えて(例: fahren → Fahrt(旅行)、Fahrer(運転手)、erfahren(経験する)、Erfahrung(経験))。',
-    '  - 【同族語】英語の同族語や、日本語に入った外来語(例: Haus と英語の house、Arbeit とアルバイト)。',
-    '  - 【結びつき】よく組む語(コロケーション)、前置詞との結び付きと格(例: auf + 4格 warten)、再帰動詞としての使い方。',
-    '  - 【使い分け】似た語との意味や使い方の違い、反意語。',
-    '  - 【文体】書き言葉・話し言葉・硬い・くだけた・地域(オーストリア・スイスなど)の別。どの場面でも使える語には書きません。',
-    '  - 【変化の注意】男性弱変化名詞の 2 格(例: des Studenten)など、「変化」の列に書けない注意。',
-    '- 語形成・語の一族・同族語は、辞書(DWDS・Duden など)で広く認められている説明だけを書いてください。確かでないもの・説の分かれるものは書かないでください。部品の元の意味が今の意味から離れているときは「(元は「…」の意)」と添えてください。',
+    '- 補足: 覚える助けになることを、次の順に、当てはまるものだけ多くても 3 項目書きます。項目の間は「／」で区切り、改行・【 】の見出し・説明の文は使いません。全体で 80 字程度までにしてください。無ければ空欄にしてください。',
+    '  - 語形成: 部品に分かれる語は、部品ごとに意味を半角かっこで添えて「+」でつなぎます(例: 語形成: Verkehr(交通) + -s- + Unfall(事故))。分離動詞は最後に「、分離」を添えます(例: 語形成: vor-(前へ) + schlagen(打つ)、分離)。部品に分かれない語には書きません。',
+    '  - 変化の注意: 「変化」の列に書けない注意(例: 2格 des Studenten、比較: lieber, am liebsten)。',
+    '  - よく使う形: 前置詞と格(例: auf + 4格 warten(…を待つ))、よく組む語、決まった言い回しを 1〜2 個。',
+    '  - 関連語: 同じ語幹の名詞形・動詞形などを 1〜2 語(例: 名詞形: Vorschlag)、または類義語・反意語(例: 反意語: ungern)。',
+    '- 語形成は、辞書(DWDS・Duden など)で広く認められている分け方だけを書いてください。確かでなければ書かないでください。',
     '',
     '【語の一覧】',
     ...words,
