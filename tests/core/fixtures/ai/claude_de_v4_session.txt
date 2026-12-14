@@ -1,0 +1,11 @@
+```
+Verkehrsunfall | 名 | der | Verkehrsunfälle | 交通事故 | Bei einem schweren Verkehrsunfall auf der A7 wurden gestern drei Menschen verletzt. | 昨日、アウトバーン7号線で起きた重大な交通事故で3人が負傷した。 | 語形成: Verkehr(交通) + -s- + Unfall(事故)／bei einem Verkehrsunfall(交通事故で)、einen Unfall verursachen(事故を起こす)
+Fahrkarte | 名 | die | Fahrkarten | 乗車券、切符 | Die Fahrkarte muss vor Fahrtantritt am Automaten gekauft werden. | 乗車券は乗車前に券売機で買わなければならない。 | 語形成: fahren(乗り物で行く) + Karte(券)／eine Fahrkarte lösen(切符を買う)／類義語: Fahrschein
+Erfahrung | 名 | die | Erfahrungen | 経験 | Sie hat langjährige Erfahrung im Umgang mit schwierigen Kunden. | 彼女は扱いの難しい顧客への対応に長年の経験がある。 | 語形成: erfahren(経験する) + -ung(名詞を作る)／Erfahrung sammeln(経験を積む)、mit + 3格 Erfahrung haben(…の経験がある)
+Zusammenhang | 名 | der | Zusammenhänge | 関連、つながり、文脈 | In diesem Zusammenhang muss auch die Rolle der Medien kritisch betrachtet werden. | これに関連して、メディアの役割も批判的に検討されなければならない。 | im Zusammenhang mit + 3格(…に関連して)／動詞形: zusammenhängen(つながっている)
+vorschlagen | 動(3格4格) | | schlägt vor, schlug vor, hat vorgeschlagen | 提案する、推薦する | Der Ausschuss schlug vor, die Entscheidung auf das nächste Jahr zu verschieben. | 委員会は決定を来年に延期することを提案した。 | 語形成: vor-(前へ) + schlagen(打つ)、分離／3格 + 4格 vorschlagen(人に…を提案する)／名詞形: Vorschlag
+sich verlassen | 動(自) | | verlässt sich, verließ sich, hat sich verlassen | 頼る、当てにする | Auf seine Zusagen kann man sich leider nicht immer verlassen. | 残念ながら、彼の約束はいつも当てにできるわけではない。 | sich auf + 4格 verlassen(…を当てにする)／形容詞: verlässlich(頼りになる)
+unverzichtbar | 形 | | | 欠かせない、不可欠な | Für eine funktionierende Demokratie ist eine unabhängige Presse unverzichtbar. | 民主主義が機能するには、独立した報道機関が欠かせない。 | 語形成: un-(否定) + verzichten(なしで済ます) + -bar(…できる)／auf + 4格 verzichten(…を断念する)／類義語: unentbehrlich
+Kenntnis | 名 | die | Kenntnisse | 知識、知っていること | Für diese Stelle sind sehr gute Kenntnisse der englischen Sprache erforderlich. | この職には、英語のとても高い知識が求められる。 | 一覧: Kentnis → Kenntnis／4格 zur Kenntnis nehmen(…を承知する)／動詞形: kennen(知っている)
+```
+

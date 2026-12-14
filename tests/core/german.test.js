@@ -1,4 +1,4 @@
-// ドイツ語のデータ: 性・格支配・変化・語の鍵・依頼文 de/v1・de/v2・de/v3(学習ポータル 改善計画 項目37 第4a段)。
+// ドイツ語のデータ: 性・格支配・変化・語の鍵・依頼文 de/v1〜de/v4(学習ポータル 改善計画 項目37 第4a段)。
 // 規則は core/inflection.js と Docs/26_Languages.md §4。英語の挙動が変わらないことは langLayer.test.js と授業版から引き継いだ検査が見る。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -146,19 +146,19 @@ test('確認表: 同じ語(性まで同じ)の空いた変化だけを埋める'
   assert.deepEqual(applyImport(book, confirmPlan(again)).words, [{ en: 'Hund', pos: '名', gender: 'm', ja: '犬', plural: 'Hunde' }]);
 });
 
-// --- 依頼文 de/v3 -----------------------------------------------------------------
+// --- 依頼文 de/v4 -----------------------------------------------------------------
 
 const PINNED = ['Hund', 'See', 'fahren', 'ankommen', 'sich freuen', 'groß', 'Eltern', 'warten'];
 /** @param {string} f */
 const fixture = (f) => readFileSync(new URL('./fixtures/ai/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, '');
 
-test('依頼文 de/v3 の文面は固定してある(文面を変えたら版を上げ、新しい版の全文を足す)', () => {
-  assert.equal(DE.prompt, 'de/v3');
-  assert.equal(aiPrompt(PINNED, { lang: DE }), fixture('prompt_de_v3.txt'));
-  assert.equal(aiPrompt(PINNED, { lang: DE, examples: false }), fixture('prompt_de_v3_noex.txt'));
+test('依頼文 de/v4 の文面は固定してある(文面を変えたら版を上げ、新しい版の全文を足す)', () => {
+  assert.equal(DE.prompt, 'de/v4');
+  assert.equal(aiPrompt(PINNED, { lang: DE }), fixture('prompt_de_v4.txt'));
+  assert.equal(aiPrompt(PINNED, { lang: DE, examples: false }), fixture('prompt_de_v4_noex.txt'));
 });
 
-test('依頼文 de/v3 の列の並びは、ドイツ語の取り込みの列と同じ(見出し行として読み飛ばされる)', () => {
+test('依頼文 de/v4 の列の並びは、ドイツ語の取り込みの列と同じ(見出し行として読み飛ばされる)', () => {
   for (const examples of [true, false]) {
     const cols = /** @type {RegExpExecArray} */ (/「(見出し語 \|[^」]*)」/.exec(aiPrompt(['x'], { lang: DE, examples })))[1];
     assert.equal(cols.split('|').length, DE.columns.length);
@@ -185,14 +185,17 @@ test('前の版 de/v2 への返答(見出し付きの長い補足)も、補足�
 });
 
 /**
- * de/v3 の補足の形に合わないところ(合っていれば空文字)。依頼文の指示(【 】の見出しを使わない・
- * 「／」で区切って多くても 3 項目・80 字程度まで)を、AI の揺れを見込んで 120 字までとして見る。
- * 補足の中の改行は行を分けてしまい補足には残らないので、ここでは見ず、語数(7 語)の一致で見る。
+ * de/v3・de/v4 の補足の形に合わないところ(合っていれば空文字)。依頼文の指示(【 】の見出しを使わない・
+ * 「／」で区切って多くても 3 項目・全体で 120 字まで)を見る(de/v3 の指示は「80 字程度」だったが、de/v4 で上限を 120 字にした)。
+ * de/v4 の見出し語の断り書き(先頭の「一覧: … → …」か「…。標準語: …」)は 3 項目の数に入れない。
+ * 補足の中の改行は行を分けてしまい補足には残らないので、ここでは見ず、語数の一致で見る。
  * @param {string} note
  */
-const v3NoteProblem = (note) => {
+const deNoteProblem = (note) => {
   if (/[【】]/.test(note)) return '【 】の見出しがある';
-  if (note.split('／').length > 3) return '項目が 3 つを超える';
+  const items = note.split('／');
+  if (/^一覧: .+ → |標準語: /.test(items[0])) items.shift();
+  if (items.length > 3) return '項目が 3 つを超える';
   if ([...note].length > 120) return `長すぎる(${[...note].length} 字)`;
   return '';
 };
@@ -203,7 +206,7 @@ test('依頼文 de/v3 への返答の補足は、短い札と「／」の区切�
   const ws = rows.map((r) => /** @type {Word} */ (r.word));
   assert.equal(ws.length, 7);
   for (const w of ws) {
-    assert.equal(v3NoteProblem(w.note ?? ''), '', `${w.en}: 補足が de/v3 の形でない`);
+    assert.equal(deNoteProblem(w.note ?? ''), '', `${w.en}: 補足が de/v3 の形でない`);
     assert.match(w.ex ?? '', /^[A-ZÄÖÜ].*[.!?]$/, `${w.en}: 例文がドイツ語の 1 文でない(列がずれた)`);
   }
   const s = /** @type {Word} */ (ws.find((w) => w.en === 'vorschlagen'));
@@ -211,10 +214,30 @@ test('依頼文 de/v3 への返答の補足は、短い札と「／」の区切�
   assert.match(s.note ?? '', /^語形成: vor-\(前へ\) \+ schlagen\(打つ\)、分離／/);
 });
 
-test('陽性対照: de/v3 の補足の検査は、de/v2 の見出し付きの長い補足をすべて形に合わないと判定する', () => {
+test('依頼文 de/v4 への返答: 綴りの誤りを直した語は、補足の先頭の断り書きを数に入れずに 3 項目・120 字までに収まる', () => {
+  // 見本は開発中のセッションの返答(replies.json の standIn)。一覧の Kentnis を Kenntnis に直した行を含む
+  const rows = planImport([], de(fixture('claude_de_v4_session.txt'))).rows.filter((r) => r.action === 'add');
+  const ws = rows.map((r) => /** @type {Word} */ (r.word));
+  assert.equal(ws.length, 8);
+  for (const w of ws) {
+    assert.equal(deNoteProblem(w.note ?? ''), '', `${w.en}: 補足が de/v4 の形でない`);
+    assert.match(w.ex ?? '', /^[A-ZÄÖÜ].*[.!?]$/, `${w.en}: 例文がドイツ語の 1 文でない(列がずれた)`);
+  }
+  const k = /** @type {Word} */ (ws.find((w) => w.en === 'Kenntnis'));
+  assert.deepEqual([k.gender, k.plural], ['f', 'Kenntnisse']);
+  assert.match(k.note ?? '', /^一覧: Kentnis → Kenntnis／/);
+  assert.equal((k.note ?? '').split('／').length, 3, '断り書き + 2 項目');
+});
+
+test('陽性対照: 補足の検査は、de/v2 の見出し付きの長い補足と、断り書きを除いて 4 項目ある補足を形に合わないと判定する', () => {
   const ws = words(de(fixture('claude_de_v2_session.txt')));
   assert.equal(ws.length, 7);
-  for (const w of ws) assert.notEqual(v3NoteProblem(w.note ?? ''), '', `${w.en}: de/v2 の補足を見逃した`);
-  assert.match(v3NoteProblem('a／b／c／d'), /3 つを超える/);
-  assert.match(v3NoteProblem('あ'.repeat(121)), /長すぎる/);
+  for (const w of ws) assert.notEqual(deNoteProblem(w.note ?? ''), '', `${w.en}: de/v2 の補足を見逃した`);
+  assert.match(deNoteProblem('a／b／c／d'), /3 つを超える/);
+  assert.match(deNoteProblem('あ'.repeat(121)), /長すぎる/);
+  // 断り書きは先頭にあるときだけ数から外す(2 つ目以降の「一覧:」は項目として数える)
+  assert.equal(deNoteProblem('一覧: Kentnis → Kenntnis／a／b／c'), '');
+  assert.equal(deNoteProblem('方言(北ドイツ)。標準語: Apfel／a／b／c'), '');
+  assert.match(deNoteProblem('一覧: Kentnis → Kenntnis／a／b／c／d'), /3 つを超える/);
+  assert.match(deNoteProblem('a／一覧: Kentnis → Kenntnis／b／c'), /3 つを超える/);
 });

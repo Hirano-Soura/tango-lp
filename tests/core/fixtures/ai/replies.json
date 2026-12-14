@@ -75,5 +75,17 @@
     "examples": true,
     "words": ["Verkehrsunfall", "Fahrkarte", "Erfahrung", "Zusammenhang", "vorschlagen", "sich verlassen", "unverzichtbar"],
     "lang": "de"
+  },
+  {
+    "file": "claude_de_v4_session.txt",
+    "provider": "Claude",
+    "model": "開発中のセッションのモデル",
+    "via": "Claude Code のセッションで、de/v3 の代用見本の 7 行に、一覧の綴りの誤り Kentnis を Kenntnis に直した 1 行を de/v4 の書き方で足して組んだもの(依頼文 de/v4 への返答をそのまま保存したものではない)",
+    "standIn": "開発中のセッションで書いた返答(学生と同じアプリではない)。依頼文 de/v4 の見出し語の断り書き(補足の先頭の「一覧: … → …」)が取り込めるかを見る確認用",
+    "date": "2026-12-14",
+    "promptVersion": "de/v4",
+    "examples": true,
+    "words": ["Verkehrsunfall", "Fahrkarte", "Erfahrung", "Zusammenhang", "vorschlagen", "sich verlassen", "unverzichtbar", "Kenntnis"],
+    "lang": "de"
   }
 ]
