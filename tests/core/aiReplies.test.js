@@ -23,7 +23,7 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'ai');
  * @property {string} date 採った日
  * @property {string} promptVersion どの版の依頼文への返答か
  * @property {boolean} examples 例文も頼んだか
- * @property {string[]} words 頼んだ語
+ * @property {string[]} words 返答の見出し語(頼んだ語。依頼文が綴りの誤りを直させた語は、直した綴り)
  * @property {string} [lang] 語の言語(core/lang.js の ID。無ければ英語)。新LP版でドイツ語を足した
  */
 
@@ -72,7 +72,7 @@ test('台帳の行は実在する見本と、固定した全文のある依頼�
 });
 
 // 今の版の依頼文への本物の見本(代用でないもの)の無い提供元は todo として出す(通ったように見せない。UV-1)。
-// 依頼文を持つ言語ごとに(英語は v2、ドイツ語は de/v1)
+// 依頼文を持つ言語ごとに(版は言語の設定 core/lang.js の prompt)
 for (const ver of Object.values(LANGS).flatMap((l) => (l.prompt ? [l.prompt] : []))) {
   for (const p of REQUIRED.filter((x) => !REPLIES.some((e) => e.provider === x && !e.standIn && e.promptVersion === ver))) {
     test(`${p} の、今の依頼文(${ver})への実際の返答の見本がまだ無い`, { todo: '見本を採って fixtures/ai/replies.json に足す' }, () => {

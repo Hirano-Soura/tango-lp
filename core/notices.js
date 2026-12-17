@@ -18,7 +18,7 @@ export const NOTICES = Object.freeze([
   {
     id: '2026-12-17-score',
     date: '2026-12-17',
-    version: '0.28.0',
+    version: '0.30.0',
     title: '学習の既定の出題が「おすすめ」に変わりました',
     important: true,
     body: [
