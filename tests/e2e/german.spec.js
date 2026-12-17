@@ -137,10 +137,14 @@ test('ドイツ語の入力の補助: 「u:」は ü になり、ß のボタン
   await fits(page, '追加');
 });
 
-test('ドイツ語: 自他のお知らせと自他の Q&A は出さない(通知タブに赤い点が付かない)', async ({ page }) => {
+test('ドイツ語: 自他のお知らせと自他の Q&A は出さない(通知タブの赤い点は、言語を問わないお知らせの分だけ)', async ({ page }) => {
   await page.goto(DE);
-  await expect(tab(page, '通知').locator('.dot')).toHaveCount(0);
+  // 赤い点はスコア出題のお知らせ(どの言語にも出す重要なお知らせ)の分。自他のお知らせは出さない
+  await expect(tab(page, '通知').locator('.dot')).toHaveCount(1);
   await tab(page, '通知').click();
+  await expect(page.locator('details.notice')).toHaveCount(2);
+  await expect(page.locator('#notice-2026-12-17-score')).toHaveCount(1);
+  await expect(page.locator('#notice-2026-10-07-trans')).toHaveCount(0);
   await expect(page.locator('#content')).not.toContainText('他動詞');
   await tab(page, 'Q&A').click();
   await openAllFolds(page);
