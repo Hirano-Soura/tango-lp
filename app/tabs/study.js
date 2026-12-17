@@ -52,7 +52,7 @@ import { LANG } from '../lang.js';
 /** 出題する語の選択肢。スコア出題は core の SCORE_SCHEMES(Docs/21_Quiz.md §8)、mix 以外の残りは core の出題順(§7) */
 /** @type {[string, string][]} */
 const SOURCES = [
-  ...Object.entries(SCORE_SCHEMES).map(([id, sc]) => /** @type {[string, string]} */ ([id, `${sc.label}(1 問ずつ優先度の順${id === DEFAULT_SCHEME ? '・既定' : ''})`])),
+  ...Object.entries(SCORE_SCHEMES).map(([id, sc]) => /** @type {[string, string]} */ ([id, `${sc.label}(覚え具合から 1 問ずつ${id === DEFAULT_SCHEME ? '・既定' : ''})`])),
   ['mix', '復習ミックス'],
   ['shuffle', 'すべての語(シャッフル)'],
   ['few', '回答数の少ない順'],
@@ -80,7 +80,7 @@ const REASON = {
 };
 
 /**
- * 今の出題する語の選択。設定に残した選択が今の選択肢に無ければ既定(案G)。
+ * 今の出題する語の選択。設定に残した選択が今の選択肢に無ければ既定(おすすめ = 案G)。
  * @param {Ctx} ctx
  * @returns {string}
  */
@@ -115,7 +115,7 @@ function renderStart(ctx, choiceOk) {
   const noCount = source === 'mix' || isScoreScheme(source);
   if (isScoreScheme(source)) {
     const sum = scoreSummary(ctx.book, SCORE_SCHEMES[source], Date.now(), st.kind);
-    const about = `語ごとの覚え具合から優先度を計算し、優先度の高い語から 1 問ずつ出します。回の区切りは無く、いつやめても、次に開いたときは今いちばん出すべき語から始まります。新しく足した語は、決まった割合で古い順に混ぜます。` +
+    const about = `語ごとの覚え具合から、出す時期の来た語を 1 問ずつ出します。${SCORE_SCHEMES[source].desc}回の区切りは無く、いつやめても、次に開いたときは答えたばかりの語ではなく、出す時期の来た語から始まります。新しく足した語は、決まった割合で古い順に混ぜます。` +
       `<br>今日の残り <b>${sum.left}</b> 語(期限の来た語 ${sum.due} 語・まだ出していない語 ${sum.unseen} 語)。(語数は選べません)`;
     return startPanel(ctx, sel, choiceOk, noCount, about);
   }

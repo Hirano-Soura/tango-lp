@@ -58,10 +58,16 @@ const entry = (o, at) => ({ t: at === null ? null : iso(at), self: o === 'no' ? 
 
 test('設定: 既定は案G(G-v2)で、§6 の値を持つ。案E は c = 1、案C は c が十分大きく今週枠を使わない', () => {
   assert.equal(DEFAULT_SCHEME, 'G-v2');
-  assert.deepEqual({ ...G }, { label: '案G', c: 13, rStar: 0.74, m: 0.43, w: 0.58, a: 120 });
-  assert.deepEqual({ ...E }, { label: '案E', c: 1, rStar: 0.85, m: 1, w: 0.25, a: 4 });
+  assert.deepEqual({ ...G, desc: undefined }, { label: 'おすすめ', desc: undefined, c: 13, rStar: 0.74, m: 0.43, w: 0.58, a: 120 });
+  assert.deepEqual({ ...E, desc: undefined }, { label: '定着重視', desc: undefined, c: 1, rStar: 0.85, m: 1, w: 0.25, a: 4 });
   assert.equal(C.c >= 1e12, true);
   assert.equal(C.w, 0);
+  // 画面の名前と説明に、開発側の呼び名(案G など)と版の名前を出さない(Docs/21_Quiz.md §8)
+  for (const [id, sc] of Object.entries(SCORE_SCHEMES)) {
+    assert.ok(sc.label && sc.desc, `${id} に画面の名前と説明がある`);
+    assert.doesNotMatch(sc.label + sc.desc, /案|G-v|E-v|C-v/, `${id} の画面の文言`);
+  }
+  assert.equal(new Set(Object.values(SCORE_SCHEMES).map((sc) => sc.label)).size, Object.keys(SCORE_SCHEMES).length, '名前が重ならない');
   assert.deepEqual({ ...SCORE_COMMON }, { S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, PREV_DEFAULT: 30 });
   assert.equal(isScoreScheme('G-v2'), true);
   assert.equal(isScoreScheme('mix'), false);

@@ -31,7 +31,8 @@ export const SCORE_COMMON = Object.freeze({ S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, 
  * - w: 今週枠の確率
  * - a: 初回の確信正答で Ŝ ← a S0 にする倍率
  * @typedef {object} ScoreScheme
- * @property {string} label 画面に出す名前
+ * @property {string} label 画面に出す名前(開発側の呼び名の案G・案E・案C は画面に出さない)
+ * @property {string} desc 画面に出す一言の説明(ほかの方式との違い)
  * @property {number} c
  * @property {number} rStar
  * @property {number} m
@@ -41,9 +42,9 @@ export const SCORE_COMMON = Object.freeze({ S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, 
 
 /** @type {Readonly<Record<string, Readonly<ScoreScheme>>>} */
 export const SCORE_SCHEMES = Object.freeze({
-  'G-v2': Object.freeze({ label: '案G', c: 13, rStar: 0.74, m: 0.43, w: 0.58, a: 120 }),
-  'E-v1': Object.freeze({ label: '案E', c: 1, rStar: 0.85, m: 1, w: 0.25, a: 4 }),
-  'C-v1': Object.freeze({ label: '案C', c: 1e12, rStar: 0.85, m: 1, w: 0, a: 4 }),
+  'G-v2': Object.freeze({ label: 'おすすめ', desc: '出す時期を少し過ぎた語から出し、今週足した語を多めに混ぜます。初めから知っていた語(初めての回答で「わかる」と答えて正解した語)は約 40 日あとに回します。', c: 13, rStar: 0.74, m: 0.43, w: 0.58, a: 120 }),
+  'E-v1': Object.freeze({ label: '定着重視', desc: '出す時期が来たばかりの語(まだ思い出せるうちの語)から出します。', c: 1, rStar: 0.85, m: 1, w: 0.25, a: 4 }),
+  'C-v1': Object.freeze({ label: '取りこぼし重視', desc: '出す時期を最も過ぎた語(いちばん忘れていそうな語)から出します。今週足した語を多めに混ぜる枠は使いません。', c: 1e12, rStar: 0.85, m: 1, w: 0, a: 4 }),
 });
 
 /** 既定の出題方式(設計書 §6) */
