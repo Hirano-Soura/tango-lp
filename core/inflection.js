@@ -141,6 +141,48 @@ export function formsText(w) {
 }
 
 /**
+ * 変化の行に添える形の名前。表示の文字はここにだけ置く(Docs/26_Languages.md §4)。
+ * none は複数形の無い名詞(複数形の欄が「-」)に出す文字。
+ */
+export const FORM_LABEL = Object.freeze({
+  pres3: '3単現', past: '過去', perfect: '完了', comp: '比較級', sup: '最上級', plural: '複数形', none: '複数形なし',
+});
+
+/**
+ * 変化の行の 1 つの形。form が空なら、形が無いこと(label がその説明)を表す。
+ * @typedef {{ form: string, label: string }} FormPart
+ */
+
+/**
+ * 変化の行に並べる形と名前の組(formsText と同じ欄から作る)。変化の項目が無ければ空の配列。
+ * 動詞は 3単現・過去・完了(完了の助動詞 + 過去分詞)、形容詞は比較級・最上級、名詞は冠詞 die を付けた複数形。
+ * 複数形の無い名詞は「複数形なし」、複数形でしか使わない名詞(性 pl)は見出し語が複数形なので出さない。
+ * @param {Partial<Word>} w
+ * @returns {FormPart[]}
+ */
+export function formParts(w) {
+  /** @type {FormPart[]} */
+  const out = [];
+  /** @param {string | undefined} form @param {string} label */
+  const put = (form, label) => { if (form) out.push({ form, label }); };
+  if (w.pres3 || w.past || w.pp) {
+    const aux = w.aux ? (AUX_SHOW[w.aux] ?? w.aux) + ' ' : '';
+    put(w.pres3, FORM_LABEL.pres3);
+    put(w.past, FORM_LABEL.past);
+    put(w.pp ? aux + w.pp : undefined, FORM_LABEL.perfect);
+    return out;
+  }
+  if (w.comp || w.sup) {
+    put(w.comp, FORM_LABEL.comp);
+    put(w.sup, FORM_LABEL.sup);
+    return out;
+  }
+  if (!w.plural || w.gender === 'pl') return out;
+  if (w.plural === '-') return [{ form: '', label: FORM_LABEL.none }];
+  return [{ form: `${ARTICLE.pl} ${w.plural}`, label: FORM_LABEL.plural }];
+}
+
+/**
  * 冠詞を付けた見出し語(性のある名詞は「der Hund」。性の無い語は見出し語のまま)。
  * @param {Pick<Word, 'en' | 'gender'>} w
  * @returns {string}

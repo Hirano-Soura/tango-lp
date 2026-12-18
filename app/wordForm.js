@@ -3,7 +3,7 @@
 
 import { esc, field, splitTags } from './dom.js';
 import { isPhrase, TRANS_VALUES, TRANS_LABEL, KIND_NAMES } from '../core/word.js';
-import { GENDER_VALUES, CASE_VALUES, ARTICLE, formsText, headword } from '../core/inflection.js';
+import { GENDER_VALUES, CASE_VALUES, ARTICLE, formsText, formParts, headword } from '../core/inflection.js';
 import { LANG } from './lang.js';
 
 /** @typedef {import('../core/word.js').Word} Word */
@@ -109,15 +109,27 @@ export function headHtml(w) {
 }
 
 /**
- * 語の種別・品詞・自他の短い表示。ドイツ語は品詞の後ろに格支配を、最後に変化を添える(「動(4格) · fährt, fuhr, ist gefahren」)。
+ * 語の種別・品詞・自他の短い表示。ドイツ語は品詞の後ろに格支配を添える(「動(4格)」)。変化は formsHtml が別の行に出す。
  * @param {Word} w
  * @returns {string}
  */
 export function posLine(w) {
   const ph = isPhrase(w);
-  const forms = formsText(w);
-  return `<span class="kind${ph ? ' ph' : ''}">${ph ? KIND_NAMES.phrase : KIND_NAMES.word}</span> ${esc(w.pos || '品詞なし')}${w.case ? `(${esc(w.case)})` : ''}${transBadge(w)}`
-    + (forms ? ` · <span class="forms" lang="${LANG.htmlLang}">${esc(forms)}</span>` : '');
+  return `<span class="kind${ph ? ' ph' : ''}">${ph ? KIND_NAMES.phrase : KIND_NAMES.word}</span> ${esc(w.pos || '品詞なし')}${w.case ? `(${esc(w.case)})` : ''}${transBadge(w)}`;
+}
+
+/**
+ * 変化の行(T-5.12)。見出し語の下に置き、形ごとに名前を添える(「fährt(3単現) / fuhr(過去) / ist gefahren(完了)」)。
+ * 形と名前の組は core の formParts が決め、ここは HTML にするだけ。変化を持たない語(英語の語を含む)は空。
+ * @param {Word} w
+ * @returns {string}
+ */
+export function formsHtml(w) {
+  const parts = formParts(w);
+  if (!parts.length) return '';
+  return `<div class="forms-row">${parts.map((p) => (p.form
+    ? `<span class="fm"><b lang="${LANG.htmlLang}">${esc(p.form)}</b><small>${esc(p.label)}</small></span>`
+    : `<span class="none">${esc(p.label)}</span>`)).join('')}</div>`;
 }
 
 /**

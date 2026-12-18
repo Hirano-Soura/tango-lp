@@ -8,7 +8,7 @@ import { parseImport } from '../../core/importFormat.js';
 import { planImport, confirmPlan, applyImport } from '../../core/importPlan.js';
 import { aiPrompt, requestWords } from '../../core/aiPrompt.js';
 import { keyOf } from '../../core/word.js';
-import { formsText, headword, readForms, splitArticle, splitCaseMark, readGender } from '../../core/inflection.js';
+import { formsText, formParts, FORM_LABEL, headword, readForms, splitArticle, splitCaseMark, readGender } from '../../core/inflection.js';
 
 /** @typedef {import('../../core/importFormat.js').ParseResult} ParseResult */
 /** @typedef {import('../../core/word.js').Word} Word */
@@ -102,6 +102,25 @@ test('変化の表示は簡易形式の書き方に戻る(読んで書き戻し�
   assert.equal(headword({ en: 'Hund', gender: 'm' }), 'der Hund');
   assert.equal(headword({ en: 'Eltern', gender: 'pl' }), 'die Eltern');
   assert.equal(headword({ en: 'run' }), 'run');
+});
+
+test('変化の行は形ごとに名前を添える(T-5.12。動詞は完了の助動詞を付け、名詞は冠詞 die を付ける)', () => {
+  /** @param {string} pos @param {string} forms @param {string} [gender] */
+  const parts = (pos, forms, gender = '') => formParts(words(de(`x | ${pos} | ${gender} | ${forms} | 意味`))[0]);
+  assert.deepEqual(parts('動', 'fährt, fuhr, ist gefahren'), [
+    { form: 'fährt', label: '3単現' }, { form: 'fuhr', label: '過去' }, { form: 'ist gefahren', label: '完了' }]);
+  assert.deepEqual(parts('動', 'kommt an, kam an, ist angekommen').map((p) => p.form), ['kommt an', 'kam an', 'ist angekommen']);
+  assert.deepEqual(parts('動', 'schwimmt, schwamm, hat/ist geschwommen').map((p) => p.form), ['schwimmt', 'schwamm', 'hat/ist geschwommen']);
+  assert.deepEqual(parts('形', 'größer, am größten'), [{ form: 'größer', label: '比較級' }, { form: 'am größten', label: '最上級' }]);
+  assert.deepEqual(parts('名', 'Hunde', 'der'), [{ form: 'die Hunde', label: '複数形' }]);
+  assert.deepEqual(parts('名', '-', 'die'), [{ form: '', label: '複数形なし' }]);
+  // 複数形でしか使わない名詞は見出し語が複数形なので、変化の行を出さない
+  assert.deepEqual(formParts({ en: 'Eltern', gender: 'pl', plural: '-' }), []);
+  // 変化を持たない語(英語の語・接続詞)は空
+  assert.deepEqual(formParts({ en: 'run', pos: '動' }), []);
+  assert.deepEqual(formParts({ en: 'und', pos: '接' }), []);
+  // 名前の文字は FORM_LABEL の 1 か所だけ
+  assert.deepEqual(Object.values(FORM_LABEL), ['3単現', '過去', '完了', '比較級', '最上級', '複数形', '複数形なし']);
 });
 
 test('形の読めない変化・名詞でない語の 1 語だけの変化は捨てて知らせる', () => {
