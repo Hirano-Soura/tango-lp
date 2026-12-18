@@ -2,7 +2,7 @@
 // 言語に固有の欄(英語の自他・ドイツ語の性と格支配と変化)は、言語の設定(app/lang.js の LANG)が宣言したものだけを出す。
 
 import { esc, field, splitTags } from './dom.js';
-import { isPhrase, TRANS_VALUES, TRANS_LABEL, KIND_NAMES } from '../core/word.js';
+import { isPhrase, TRANS_VALUES, TRANS_LABEL, KIND_NAMES, posColorParts, posColorKeys } from '../core/word.js';
 import { GENDER_VALUES, CASE_VALUES, ARTICLE, formsText, formParts, headword } from '../core/inflection.js';
 import { LANG } from './lang.js';
 
@@ -115,7 +115,33 @@ export function headHtml(w) {
  */
 export function posLine(w) {
   const ph = isPhrase(w);
-  return `<span class="kind${ph ? ' ph' : ''}">${ph ? KIND_NAMES.phrase : KIND_NAMES.word}</span> ${esc(w.pos || '品詞なし')}${w.case ? `(${esc(w.case)})` : ''}${transBadge(w)}`;
+  return `<span class="kind${ph ? ' ph' : ''}">${ph ? KIND_NAMES.phrase : KIND_NAMES.word}</span> ${posChips(w)}${w.case ? `(${esc(w.case)})` : ''}${transBadge(w)}`;
+}
+
+/**
+ * 品詞の印(T-5.11)。品詞ごとに、その品詞の色の地と文字の印にする(「形/副」は 2 つの印を「/」でつなぐ)。品詞が空なら「品詞なし」。
+ * 色の鍵は core の posColorParts が決め、色の値は index.html の CSS 変数だけが持つ。
+ * @param {Pick<Word, 'pos' | 'kind'>} w
+ * @returns {string}
+ */
+export function posChips(w) {
+  return posColorParts(w).map((p) => `<span class="pc k-${p.key}">${p.label ? esc(p.label) : '品詞なし'}</span>`).join('/');
+}
+
+/**
+ * 品詞の色の帯の style 属性(T-5.11。学習のカードの上端は 90deg、単語帳の各語の左端は 180deg)。
+ * 品詞が 2 つ以上なら、帯をその数で等分した色の並びにする。鍵は決まった文字だけなので esc は要らない。
+ * @param {Pick<Word, 'pos' | 'kind'>} w
+ * @param {'90deg' | '180deg'} dir
+ * @returns {string}
+ */
+export function stripeStyle(w, dir) {
+  const keys = posColorKeys(w);
+  const at = (/** @type {number} */ i) => `${Math.round((i * 100) / keys.length)}%`;
+  const v = keys.length === 1
+    ? `var(--pos-${keys[0]})`
+    : `linear-gradient(${dir},${keys.map((k, i) => `var(--pos-${k}) ${at(i)} ${at(i + 1)}`).join(',')})`;
+  return ` style="--stripe:${v}"`;
 }
 
 /**

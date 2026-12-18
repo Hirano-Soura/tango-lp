@@ -113,9 +113,13 @@ test('保存の陽性対照: 英語の単語帳を同じデータベース名で
 
 // --- お知らせ ---------------------------------------------------------------------
 
-test('お知らせ: 自他のお知らせは英語の単語帳にだけ出す', () => {
-  assert.deepEqual(noticesFor(NOTICES, LANGS.en), [...NOTICES]);
+test('お知らせ: 自他のお知らせは英語の単語帳にだけ、変化の行のお知らせはドイツ語の単語帳にだけ出す', () => {
+  const en = noticesFor(NOTICES, LANGS.en).map((n) => n.id);
+  assert.deepEqual(en, NOTICES.map((n) => n.id).filter((id) => id !== '2026-12-19-forms-row'));
   const de = noticesFor(NOTICES, DE).map((n) => n.id);
   assert.ok(!de.includes('2026-10-07-trans'));
+  assert.ok(de.includes('2026-12-19-forms-row'));
   assert.ok(de.includes('2026-10-07-speech'));
+  // 品詞の色は言語を問わない
+  assert.ok(en.includes('2026-12-19-pos-color') && de.includes('2026-12-19-pos-color'));
 });

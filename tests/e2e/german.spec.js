@@ -4,6 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { storedBook, tab, fits, openAddFolds, openAllFolds } from './helpers.js';
 import { LANGS } from '../../core/lang.js';
+import { NOTICES, noticesFor } from '../../core/notices.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -187,7 +188,9 @@ test('ドイツ語: 自他のお知らせと自他の Q&A は出さない(通知
   // 赤い点はスコア出題のお知らせ(どの言語にも出す重要なお知らせ)の分。自他のお知らせは出さない
   await expect(tab(page, '通知').locator('.dot')).toHaveCount(1);
   await tab(page, '通知').click();
-  await expect(page.locator('details.notice')).toHaveCount(2);
+  // 件数は言語で絞ったお知らせの表から数える(お知らせを足すたびに直さない)
+  await expect(page.locator('details.notice')).toHaveCount(noticesFor(NOTICES, LANGS.de).length);
+  await expect(page.locator('#notice-2026-12-19-forms-row')).toHaveCount(1);
   await expect(page.locator('#notice-2026-12-17-score')).toHaveCount(1);
   await expect(page.locator('#notice-2026-10-07-trans')).toHaveCount(0);
   await expect(page.locator('#content')).not.toContainText('他動詞');
