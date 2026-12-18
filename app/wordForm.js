@@ -2,8 +2,8 @@
 // 言語に固有の欄(英語の自他・ドイツ語の性と格支配と変化)は、言語の設定(app/lang.js の LANG)が宣言したものだけを出す。
 
 import { esc, field, splitTags } from './dom.js';
-import { isPhrase, TRANS_VALUES, TRANS_LABEL, KIND_NAMES } from '../core/word.js';
-import { GENDER_VALUES, CASE_VALUES, ARTICLE, formsText, headword } from '../core/inflection.js';
+import { isPhrase, TRANS_VALUES, TRANS_LABEL, KIND_NAMES, posColorParts, posColorKeys } from '../core/word.js';
+import { GENDER_VALUES, CASE_VALUES, ARTICLE, formsText, formParts, headword } from '../core/inflection.js';
 import { LANG } from './lang.js';
 
 /** @typedef {import('../core/word.js').Word} Word */
@@ -109,15 +109,53 @@ export function headHtml(w) {
 }
 
 /**
- * 語の種別・品詞・自他の短い表示。ドイツ語は品詞の後ろに格支配を、最後に変化を添える(「動(4格) · fährt, fuhr, ist gefahren」)。
+ * 語の種別・品詞・自他の短い表示。ドイツ語は品詞の後ろに格支配を添える(「動(4格)」)。変化は formsHtml が別の行に出す。
  * @param {Word} w
  * @returns {string}
  */
 export function posLine(w) {
   const ph = isPhrase(w);
-  const forms = formsText(w);
-  return `<span class="kind${ph ? ' ph' : ''}">${ph ? KIND_NAMES.phrase : KIND_NAMES.word}</span> ${esc(w.pos || '品詞なし')}${w.case ? `(${esc(w.case)})` : ''}${transBadge(w)}`
-    + (forms ? ` · <span class="forms" lang="${LANG.htmlLang}">${esc(forms)}</span>` : '');
+  return `<span class="kind${ph ? ' ph' : ''}">${ph ? KIND_NAMES.phrase : KIND_NAMES.word}</span> ${posChips(w)}${w.case ? `(${esc(w.case)})` : ''}${transBadge(w)}`;
+}
+
+/**
+ * 品詞の印(T-5.11)。品詞ごとに、その品詞の色の地と文字の印にする(「形/副」は 2 つの印を「/」でつなぐ)。品詞が空なら「品詞なし」。
+ * 色の鍵は core の posColorParts が決め、色の値は index.html の CSS 変数だけが持つ。
+ * @param {Pick<Word, 'pos' | 'kind'>} w
+ * @returns {string}
+ */
+export function posChips(w) {
+  return posColorParts(w).map((p) => `<span class="pc k-${p.key}">${p.label ? esc(p.label) : '品詞なし'}</span>`).join('/');
+}
+
+/**
+ * 品詞の色の帯の style 属性(T-5.11。学習のカードの上端は 90deg、単語帳の各語の左端は 180deg)。
+ * 品詞が 2 つ以上なら、帯をその数で等分した色の並びにする。鍵は決まった文字だけなので esc は要らない。
+ * @param {Pick<Word, 'pos' | 'kind'>} w
+ * @param {'90deg' | '180deg'} dir
+ * @returns {string}
+ */
+export function stripeStyle(w, dir) {
+  const keys = posColorKeys(w);
+  const at = (/** @type {number} */ i) => `${Math.round((i * 100) / keys.length)}%`;
+  const v = keys.length === 1
+    ? `var(--pos-${keys[0]})`
+    : `linear-gradient(${dir},${keys.map((k, i) => `var(--pos-${k}) ${at(i)} ${at(i + 1)}`).join(',')})`;
+  return ` style="--stripe:${v}"`;
+}
+
+/**
+ * 変化の行(T-5.12)。見出し語の下に置き、形ごとに名前を添える(「fährt(3単現) / fuhr(過去) / ist gefahren(完了)」)。
+ * 形と名前の組は core の formParts が決め、ここは HTML にするだけ。変化を持たない語(英語の語を含む)は空。
+ * @param {Word} w
+ * @returns {string}
+ */
+export function formsHtml(w) {
+  const parts = formParts(w);
+  if (!parts.length) return '';
+  return `<div class="forms-row">${parts.map((p) => (p.form
+    ? `<span class="fm"><b lang="${LANG.htmlLang}">${esc(p.form)}</b><small>${esc(p.label)}</small></span>`
+    : `<span class="none">${esc(p.label)}</span>`)).join('')}</div>`;
 }
 
 /**

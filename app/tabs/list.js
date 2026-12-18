@@ -1,7 +1,7 @@
 // 単語帳タブ: 一覧・絞り込み・印・編集・削除。削除と編集は直後に「元に戻す」で取り消せる。
 
 import { esc, actionOf } from '../dom.js';
-import { wordFields, readWordFields, posLine, jaHtml, headHtml, bindTyping } from '../wordForm.js';
+import { wordFields, readWordFields, posLine, formsHtml, jaHtml, headHtml, bindTyping, stripeStyle } from '../wordForm.js';
 import { keyOf, isPhrase, KIND_NAMES } from '../../core/word.js';
 import { editWord, deleteWord, toggleStar } from '../../core/book.js';
 import { filterWords } from '../../core/search.js';
@@ -54,11 +54,11 @@ function wordsHtml(book) {
     const k = keyOf(w);
     const sub = [w.exJa, w.note].filter(Boolean).map(esc).join(' ／ ');
     const meta = [`追加 ${esc(book.added[k] ?? '')}`, ...(w.tags ?? []).map(esc)].join(' ・ ');
-    h += `<li class="word" data-key="${esc(k)}">
+    h += `<li class="word striped"${stripeStyle(w, '180deg')} data-key="${esc(k)}">
       <button class="star${star.has(k) ? ' on' : ''}" data-action="star" aria-pressed="${star.has(k)}" aria-label="印">★</button>
       <div class="body">
         <div><span class="en${isPhrase(w) ? ' ph' : ''}" lang="${LANG.htmlLang}">${headHtml(w)}</span> <span class="meta">${posLine(w)}</span></div>
-        <div class="ja">${jaHtml(w.ja)}</div>
+        ${formsHtml(w)}<div class="ja">${jaHtml(w.ja)}</div>
         ${w.ex ? `<div class="ex" lang="${LANG.htmlLang}">${esc(w.ex)}</div>` : ''}${sub ? `<div class="ex">${sub}</div>` : ''}
         <div class="meta">${meta}</div>
       </div>

@@ -4,6 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { storedBook, tab, fits, openAddFolds, openAllFolds } from './helpers.js';
 import { LANGS } from '../../core/lang.js';
+import { NOTICES, noticesFor } from '../../core/notices.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -45,7 +46,10 @@ test('ドイツ語: 追加 → 学習 → 記録 → 編集 → 削除 → 元�
   await page.getByRole('button', { name: '始める' }).click();
   await expect(page.locator('.stem')).toHaveText('der Hund');
   await expect(page.locator('.stem')).toHaveAttribute('lang', 'de');
-  await expect(page.locator('.q .pos')).toContainText('Hunde');
+  // 変化は品詞の行ではなく、見出し語の下の変化の行に出す(T-5.12)
+  await expect(page.locator('.q .forms-row .fm b')).toHaveText(['die Hunde']);
+  await expect(page.locator('.q .forms-row .fm small')).toHaveText(['複数形']);
+  await expect(page.locator('.q .pos')).not.toContainText('Hunde');
   await page.getByRole('button', { name: 'わかる', exact: true }).click();
   await page.getByRole('button', { name: '犬', exact: true }).click();
   await expect(page.locator('.fb')).toContainText('正解');
@@ -59,7 +63,8 @@ test('ドイツ語: 追加 → 学習 → 記録 → 編集 → 削除 → 元�
   await tab(page, '単語帳').click();
   const row = page.locator('li.word', { hasText: 'Hund' });
   await expect(row).toContainText('der Hund');
-  await expect(row).toContainText('名 · Hunde');
+  await expect(row.locator('.forms-row .fm b')).toHaveText(['die Hunde']);
+  await expect(row.locator('.meta').first()).not.toContainText('Hunde');
   await row.getByRole('button', { name: '編集' }).click();
   const edit = page.locator('#edit-form');
   await expect(edit.getByLabel('変化')).toHaveValue('Hunde');
@@ -99,7 +104,7 @@ test('ドイツ語と英語の単語帳は、同じブラウザでも混ざら�
   expect(dbs).toEqual(['tango-lp', 'tango-lp-de']);
 });
 
-test('ドイツ語: 例を取り込むと性・変化・格支配が入り、単語帳に「der Hund」「fährt, fuhr, ist gefahren」と出る', async ({ page }) => {
+test('ドイツ語: 例を取り込むと性・変化・格支配が入り、単語帳に「der Hund」と、変化の行に「fährt / fuhr / ist gefahren」が出る', async ({ page }) => {
   await page.goto(DE);
   await openAddFolds(page);
   await expect(page.locator('#import-panel')).toContainText('見出し語 | 品詞 | 性 | 変化 | 意味 | 例文 | 例文の和訳 | 補足');
@@ -107,6 +112,8 @@ test('ドイツ語: 例を取り込むと性・変化・格支配が入り、単
   await expect(page.getByLabel('貼り付ける内容')).toHaveValue(LANGS.de.example);
   await page.getByRole('button', { name: '確認表を作る' }).click();
   await expect(page.locator('#plan li.prow .act')).toHaveText(['足す', '足す', '足す']);
+  // 確認表にも変化の行を出す(取り込みで変化が読めたかを確かめる場所なので)
+  await expect(page.locator('#plan li.prow', { hasText: 'fahren' }).locator('.forms-row .fm b')).toHaveText(['fährt', 'fuhr', 'ist gefahren']);
   await fits(page, '確認表');
   await page.getByRole('button', { name: '確定して取り込む' }).click();
   await expect(page.locator('#toast')).toContainText('追加 3 語');
@@ -114,11 +121,50 @@ test('ドイツ語: 例を取り込むと性・変化・格支配が入り、単
   expect(words.map((/** @type {{ en: string }} */ w) => w.en)).toEqual(['fahren', 'Hund', 'groß']);
   expect(words[0]).toMatchObject({ pos: '動', case: '自', pres3: 'fährt', past: 'fuhr', aux: 'sein', pp: 'gefahren' });
   await tab(page, '単語帳').click();
-  await expect(page.locator('li.word', { hasText: 'fahren' })).toContainText('動(自) · fährt, fuhr, ist gefahren');
+  const fahren = page.locator('li.word', { hasText: 'fahren' });
+  await expect(fahren).toContainText('動(自)');
+  await expect(fahren.locator('.forms-row .fm b')).toHaveText(['fährt', 'fuhr', 'ist gefahren']);
+  await expect(fahren.locator('.forms-row .fm small')).toHaveText(['3単現', '過去', '完了']);
   await expect(page.locator('li.word', { hasText: 'Hund' })).toContainText('der Hund');
-  await expect(page.locator('li.word', { hasText: 'groß' })).toContainText('größer, am größten');
+  await expect(page.locator('li.word', { hasText: 'groß' }).locator('.forms-row .fm b')).toHaveText(['größer', 'am größten']);
   await openAllFolds(page);
   await fits(page, '単語帳');
+});
+
+test('変化の行(T-5.12): 学習のカードで 20px 以上・本文の色で出し、英語の語には出さない', async ({ page }) => {
+  await page.goto(DE);
+  await openAddFolds(page);
+  await addHund(page);
+  await tab(page, '学習').click();
+  await page.getByRole('button', { name: '始める' }).click();
+  const form = page.locator('.q .forms-row .fm b');
+  await expect(form).toHaveText(['die Hunde']);
+  const look = await page.evaluate(() => {
+    /** @param {string} sel */
+    const cs = (sel) => getComputedStyle(/** @type {Element} */ (document.querySelector(sel)));
+    return { size: parseFloat(cs('.q .forms-row .fm b').fontSize), color: cs('.q .forms-row .fm b').color, ink: cs('body').color, sub: cs('.q .pos').color };
+  });
+  // 今までの表示は 13px・灰色(--sub)で、見落としていた
+  expect(look.size).toBeGreaterThanOrEqual(20);
+  expect(look.color).toBe(look.ink);
+  expect(look.color).not.toBe(look.sub);
+  await fits(page, '学習');
+
+  // 英語の語は変化の欄を持たないので、変化の行を出さない
+  await page.goto('/');
+  await openAddFolds(page);
+  await page.getByLabel('見出し語(英語)').fill('run');
+  await page.getByLabel('品詞').fill('動');
+  await page.getByLabel('意味').fill('走る');
+  await page.getByRole('button', { name: '追加する' }).click();
+  await expect(page.locator('#add-msg')).toContainText('「run」を追加しました');
+  await tab(page, '学習').click();
+  await page.getByRole('button', { name: '始める' }).click();
+  await expect(page.locator('.stem')).toHaveText('run');
+  await expect(page.locator('.forms-row')).toHaveCount(0);
+  await tab(page, '単語帳').click();
+  await expect(page.locator('li.word')).toHaveCount(1);
+  await expect(page.locator('.forms-row')).toHaveCount(0);
 });
 
 test('ドイツ語の入力の補助: 「u:」は ü になり、ß のボタンは触っていた欄の打っている位置に入る', async ({ page }) => {
@@ -142,7 +188,9 @@ test('ドイツ語: 自他のお知らせと自他の Q&A は出さない(通知
   // 赤い点はスコア出題のお知らせ(どの言語にも出す重要なお知らせ)の分。自他のお知らせは出さない
   await expect(tab(page, '通知').locator('.dot')).toHaveCount(1);
   await tab(page, '通知').click();
-  await expect(page.locator('details.notice')).toHaveCount(2);
+  // 件数は言語で絞ったお知らせの表から数える(お知らせを足すたびに直さない)
+  await expect(page.locator('details.notice')).toHaveCount(noticesFor(NOTICES, LANGS.de).length);
+  await expect(page.locator('#notice-2026-12-19-forms-row')).toHaveCount(1);
   await expect(page.locator('#notice-2026-12-17-score')).toHaveCount(1);
   await expect(page.locator('#notice-2026-10-07-trans')).toHaveCount(0);
   await expect(page.locator('#content')).not.toContainText('他動詞');

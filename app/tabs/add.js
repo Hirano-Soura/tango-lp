@@ -3,7 +3,7 @@
 // 確認表の規則は Docs/20_ImportFormat.md §4、画面の規則は Docs/23_Screens.md §3。
 
 import { esc, actionOf, splitTags, foldOpen, bindFolds } from '../dom.js';
-import { wordFields, readWordFields, posLine, jaHtml, headHtml, bindTyping } from '../wordForm.js';
+import { wordFields, readWordFields, posLine, formsHtml, jaHtml, headHtml, bindTyping } from '../wordForm.js';
 import { addOneWord, importIntoBook } from '../../core/book.js';
 import { parseImport } from '../../core/importFormat.js';
 import { planImport, confirmPlan } from '../../core/importPlan.js';
@@ -251,6 +251,7 @@ function rowHtml(row) {
   body += w ? `<span class="en" lang="${LANG.htmlLang}">${headHtml(w)}</span> <span class="meta">${posLine(w)}</span>` : `<span class="meta">${row.ref} 行目</span>`;
   body += '</div>';
   if (w) {
+    body += formsHtml(w);
     if (w.ja) body += `<div class="ja">${jaHtml(w.ja)}</div>`;
     if (w.ex) body += `<div class="ex" lang="${LANG.htmlLang}">${esc(w.ex)}</div>`;
     const sub = [w.exJa, w.note, ...(w.tags ?? []).map((t) => '#' + t)].filter(Boolean).map(esc).join(' ／ ');
