@@ -203,7 +203,7 @@ const ONE = (rec) => ({
 });
 
 /**
- * 上から「見出し → 覚え具合の行 → 問題カード → 今日の残り」の順に、重ならずに並ぶこと。
+ * 上から「見出し → 保持率の行 → 問題カード → 今日の残り」の順に、重ならずに並ぶこと。
  * @param {Page} page
  * @param {string} where
  */
@@ -220,13 +220,13 @@ async function expectScoreLayout(page, where) {
   await fits(page, where);
 }
 
-test('スコア出題の表示: 覚え具合と前回からの時間は見出しの下に大きく、今日の残りは問題カードの下に出す', async ({ page }) => {
+test('スコア出題の表示: 保持率と前回からの時間は見出しの下に大きく、今日の残りは問題カードの下に出す', async ({ page }) => {
   await page.goto('/');
   await seedBook(page, ONE({ hist: [0], hoursAgo: 5 * 24 }));
   await tab(page, '学習').click();
   await page.getByRole('button', { name: '始める' }).click();
   // 第 1 段階
-  await expect(page.locator('.recall')).toHaveText(/^覚え具合 \d+%前回から 5 日$/);
+  await expect(page.locator('.recall')).toHaveText(/^保持率 \d+%前回から 5 日$/);
   // 今週枠から出すかは乱数で決まる(最も新しい追加日の語なので、どちらもありうる)
   await expect(page.locator('main p.meta').first()).toHaveText(/^1 問目 ｜ 正答 0 ｜ 第 1 段階 ｜ (復習|今週の語)$/);
   await expect(page.getByText(/今日の残り/)).toHaveText('今日の残り 1 語');
@@ -256,7 +256,7 @@ test('スコア出題の表示: 未回答の語・残り 0 語でも同じ並び
   await seedBook(page, ONE({ hist: [1, 1, 1], hoursAgo: 3 }));
   await tab(page, '学習').click();
   await page.getByRole('button', { name: '始める' }).click();
-  await expect(page.locator('.recall')).toHaveText(/^覚え具合 \d+%前回から 3 時間$/);
+  await expect(page.locator('.recall')).toHaveText(/^保持率 \d+%前回から 3 時間$/);
   await expect(page.locator('.todaydone')).toContainText('今日の残りは 0 語です');
   await expectScoreLayout(page, '残り 0 語');
   // まだ答えていない語
@@ -273,4 +273,80 @@ test('スコア出題の表示: 未回答の語・残り 0 語でも同じ並び
   await expect(page.locator('.stem')).toHaveText('allocate');
   await expect(page.locator('.recall')).toHaveCount(0);
   await expect(page.getByText(/今日の残り/)).toHaveCount(0);
+});
+
+/**
+ * 1 語だけの単語帳に、時刻つきの回答ログを付けたもの。
+ * @param {{ self: 0 | 1, hist: 0 | 1, hoursAgo: number }[]} list 古い順
+ * @returns {import('../../core/book.js').Book}
+ */
+const LOGGED = (list) => {
+  const k = 'allocate|動';
+  const log = list.map((e) => ({ t: new Date(Date.now() - e.hoursAgo * 3600_000).toISOString(), self: e.self, hist: e.hist, scheme: 'G-v2', P: null }));
+  return { ...ONE(), records: { hist: { [k]: list.map((e) => e.hist) }, self: { [k]: list.map((e) => e.self) }, last: { [k]: log[log.length - 1].t }, log: { [k]: log } } };
+};
+
+/**
+ * 1 問答えて、定着度の表示の [数字の行, 要因] を返す。
+ * @param {Page} page
+ * @param {'right' | 'wrong' | 'unknown'} how
+ */
+async function answerOnce(page, how) {
+  await page.getByRole('button', { name: '始める' }).click();
+  await expect(page.locator('.fix')).toHaveCount(0); // 答える前は出さない
+  await page.getByRole('button', { name: how === 'unknown' ? 'わからない' : 'わかる', exact: true }).click();
+  await expect(page.locator('[data-action="pick"]').first()).toBeVisible();
+  await expect(page.locator('.fix')).toHaveCount(0);
+  await (how === 'wrong' ? page.locator('[data-action="pick"][data-i="-1"]') : page.locator('.choice', { hasText: '割り当てる' })).click();
+  await expect(page.locator('.fix')).toHaveCount(1);
+  return [(await page.locator('.fixnum').innerText()).trim(), await page.locator('.cause').allInnerTexts()];
+}
+
+test('答えたあとに、定着度の増減のバーと要因を判定の下に出す', async ({ page }) => {
+  await page.goto('/');
+  /** @param {import('../../core/book.js').Book} book */
+  const seed = async (book) => {
+    await seedBook(page, book);
+    await tab(page, '学習').click();
+  };
+  // 初めての回答で正解
+  await seed(ONE());
+  expect(await answerOnce(page, 'right')).toEqual(['0% → 90% +90', ['初回正解']]);
+  await expectScoreLayout(page, '定着度');
+  // バーの上がった分の幅が、数字の差と合う
+  const ratio = await page.locator('.fixbar').evaluate((e) => /** @type {HTMLElement} */ (e.querySelector('.gain')).offsetWidth / /** @type {HTMLElement} */ (e).offsetWidth);
+  expect(ratio).toBeCloseTo(0.9, 1);
+  // わからない → 20 時間あけて正解
+  await seed(LOGGED([{ self: 0, hist: 0, hoursAgo: 20 }]));
+  expect(await answerOnce(page, 'right')).toEqual(['0% → 45% +45', ['間隔十分']]);
+  // 1 時間しかあけずに 2 回続けて正解
+  await seed(LOGGED([{ self: 0, hist: 0, hoursAgo: 21 }, { self: 1, hist: 1, hoursAgo: 1 }]));
+  expect(await answerOnce(page, 'right')).toEqual(['45% → 73% +28', ['連続正解 2 回', '間隔不足']]);
+  // 定着していた語を外す
+  await seed(LOGGED([{ self: 1, hist: 1, hoursAgo: 100 }]));
+  expect(await answerOnce(page, 'wrong')).toEqual(['90% → 0% −90', ['思い違い']]);
+  await fits(page, '定着度(思い違い)');
+  // 「わからない」が続く。記録は第 1 段階で済んでいるが、出すのは答えを見せるとき
+  await seed(LOGGED([{ self: 0, hist: 0, hoursAgo: 30 }]));
+  expect(await answerOnce(page, 'unknown')).toEqual(['0% → 0% ±0', ['わからない', '連続不正解 2 回']]);
+  // 次の問題へ進むと消える
+  await page.getByRole('button', { name: '次の問題 →' }).click();
+  await expect(page.locator('.fix')).toHaveCount(0);
+});
+
+test('定着度はスコア出題以外でも同じ値で出し、カード形式では出さない', async ({ page }) => {
+  await page.goto('/');
+  for (const source of ['E-v1', 'few']) {
+    await seedBook(page, ONE());
+    await tab(page, '学習').click();
+    await page.getByLabel('出題する語').selectOption(source);
+    expect(await answerOnce(page, 'right'), source).toEqual(['0% → 90% +90', ['初回正解']]);
+    await page.getByRole('button', { name: '中断' }).click();
+    await page.getByRole('button', { name: 'やめて条件を変える' }).click();
+  }
+  await page.getByLabel('形式').selectOption('card');
+  await page.getByRole('button', { name: '始める' }).click();
+  await page.locator('[data-action="flip"]').click();
+  await expect(page.locator('.back')).toBeVisible();
+  await expect(page.locator('.fix')).toHaveCount(0);
 });

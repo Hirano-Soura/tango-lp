@@ -9,9 +9,10 @@ import { esc, actionOf } from '../dom.js';
 import { posLine, formsHtml, jaHtml, headHtml, stripeStyle } from '../wordForm.js';
 import { keyOf, isPhrase, KIND_NAMES } from '../../core/word.js';
 import { sessionsOf } from '../../core/book.js';
-import { reviewMix, baseDate, answerCount, missOften, stage1Record, stage2Judge, statOf } from '../../core/review.js';
+import { reviewMix, baseDate, answerCount, answerLog, missOften, stage1Record, stage2Judge, statOf } from '../../core/review.js';
 import { studyOrder } from '../../core/studyOrder.js';
 import { SCORE_SCHEMES, DEFAULT_SCHEME, isScoreScheme, pickNext, scoreSummary, loggedP, lastAnsweredKey } from '../../core/scoreOrder.js';
+import { fixationChange } from '../../core/fixation.js';
 import { buildChoices, quizModes } from '../../core/distractors.js';
 import { BUILTIN_VOCAB } from '../../core/builtinVocab.js';
 import { speechText } from '../../core/speech.js';
@@ -38,6 +39,7 @@ import { BOOK_LANGS } from '../lang.js';
  * @property {string[]} skip この回にカードで見せ、記録に入らなかった語の鍵(スコア出題で次に選ばない)
  * @property {string | null} lastKey 直前に答えた語の鍵(スコア出題で次に選ばない)
  * @property {boolean} recorded 今の問題の記録を積んだか
+ * @property {string | null} at 今の問題の記録に付けた日時(定着度の増減を、この回答のものだと確かめてから出す)
  * @property {number} idx
  * @property {1 | 2} stage
  * @property {boolean | null} self 第 1 段階の申告
@@ -54,7 +56,7 @@ import { BOOK_LANGS } from '../lang.js';
 /** 出題する語の選択肢。スコア出題は core の SCORE_SCHEMES(Docs/21_Quiz.md §8)、mix 以外の残りは core の出題順(§7) */
 /** @type {[string, string][]} */
 const SOURCES = [
-  ...Object.entries(SCORE_SCHEMES).map(([id, sc]) => /** @type {[string, string]} */ ([id, `${sc.label}(覚え具合から 1 問ずつ${id === DEFAULT_SCHEME ? '・既定' : ''})`])),
+  ...Object.entries(SCORE_SCHEMES).map(([id, sc]) => /** @type {[string, string]} */ ([id, `${sc.label}(保持率から 1 問ずつ${id === DEFAULT_SCHEME ? '・既定' : ''})`])),
   ['mix', '復習ミックス'],
   ['shuffle', 'すべての語(シャッフル)'],
   ['few', '回答数の少ない順'],
@@ -152,7 +154,7 @@ function renderStart(ctx, few) {
   const noCount = source === 'mix' || isScoreScheme(source);
   if (isScoreScheme(source)) {
     const sum = scoreSummary(ctx.book, SCORE_SCHEMES[source], Date.now(), st.kind);
-    const about = `語ごとの覚え具合から、出す時期の来た語を 1 問ずつ出します。${SCORE_SCHEMES[source].desc}回の区切りは無く、いつやめても、次に開いたときは答えたばかりの語ではなく、出す時期の来た語から始まります。新しく足した語は、決まった割合で古い順に混ぜます。` +
+    const about = `語ごとの保持率(前に答えてからの時間で下がる、今どれだけ覚えているかの推定値)から、期限(保持率が ${Math.round(SCORE_SCHEMES[source].rStar * 100)}% まで下がる頃)の来た語を 1 問ずつ出します。${SCORE_SCHEMES[source].desc}回の区切りは無く、いつやめても、次に開いたときは答えたばかりの語ではなく、期限の来た語から始まります。新しく足した語は、決まった割合で古い順に混ぜます。` +
       `<br>今日の残り <b>${sum.left}</b> 語${leftByLang(ctx, source)}(期限の来た語 ${sum.due} 語・まだ出していない語 ${sum.unseen} 語)。(語数は選べません)`;
     return startPanel(ctx, sel, few, noCount, about);
   }
@@ -226,7 +228,7 @@ function nextScoreItem(ctx, qz) {
 
 /** 次の問題へ進むときに消す状態 */
 function fresh() {
-  return { stage: /** @type {1 | 2} */ (1), self: null, choice: null, picked: null, verdict: null, reveal: false, recorded: false };
+  return { stage: /** @type {1 | 2} */ (1), self: null, choice: null, picked: null, verdict: null, reveal: false, recorded: false, at: null };
 }
 
 /**
@@ -322,6 +324,7 @@ function renderQuiz(ctx) {
     }[/** @type {Verdict} */ (qz.verdict)];
     const sub = [cur.exJa, cur.note].filter(Boolean).map(esc).join(' ／ ');
     h += `<div class="fb" role="status">${verdict}${missOften(ctx.book.records, keyOf(cur)) ? ' <span class="meta">よく間違える語</span>' : ''}
+      ${fixationRow(ctx, qz, cur)}
       ${cur.ex ? `<div><span lang="${lang.htmlLang}">${esc(cur.ex)}</span> ${sayButton(ctx, cur, 'ex', '例文を聞く')}</div>` : ''}${sub ? `<div class="meta">${sub}</div>` : ''}
       <div class="rowbtns left"><button class="primary" data-action="next">次の問題 →</button>${pause}</div></div>`;
   } else {
@@ -382,15 +385,37 @@ function scoreLabel(p) {
 }
 
 /**
- * スコア出題で、見出しの下に大きく出す行: 出したときの覚え具合と、前回からの時間。
+ * スコア出題で、見出しの下に大きく出す行: 出したときの保持率と、前回からの時間。
  * まだ答えていない語でも行を出す(語によって問題カードの位置が上下しないように)。
  * @param {Pick} p
  */
 function recallRow(p) {
   const s = p.item;
   if (!s.seen) return '<p class="recall"><b>まだ回答なし</b></p>';
-  return `<p class="recall"><span>覚え具合 <b>${Math.round(/** @type {number} */ (s.R) * 100)}%</b></span>` +
+  return `<p class="recall"><span>保持率 <b>${Math.round(/** @type {number} */ (s.R) * 100)}%</b></span>` +
     `<span>前回から <b>${elapsed(/** @type {number} */ (s.dt))}</b></span></p>`;
+}
+
+/**
+ * 判定の下に出す、この回答での定着度の増減と要因(Docs/21_Quiz.md §9)。どの出題方式でも出す。
+ * 記録の最後がこの問題の回答でなければ出さない(保存が終わる前の描き直しや、別のタブで同じ語を答えたとき)。
+ * @param {Ctx} ctx
+ * @param {Quiz} qz
+ * @param {Word} cur
+ */
+function fixationRow(ctx, qz, cur) {
+  const log = answerLog(ctx.book.records, keyOf(cur));
+  if (!qz.at || log[log.length - 1]?.t !== qz.at) return '';
+  const c = fixationChange(log);
+  if (!c) return '';
+  const d = c.to - c.from;
+  const lo = Math.min(c.from, c.to);
+  const seg = (/** @type {string} */ cls, /** @type {number} */ x, /** @type {number} */ w) => (w ? `<i class="${cls}" style="left:${x}%;width:${w}%"></i>` : '');
+  // バーの中身は右の数字と同じなので、読み上げには数字だけを渡す
+  return `<div class="fix"><div class="fixname">定着度</div>
+      <div class="fixbar" aria-hidden="true">${seg('keep', 0, lo)}${seg(d > 0 ? 'gain' : 'loss', lo, Math.abs(d))}</div>
+      <div class="fixnum">${c.from}% → <b>${c.to}%</b> <span class="${d > 0 ? 'ok' : d < 0 ? 'ng' : 'meta'}">${d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0'}</span></div>
+      ${c.causes.length ? `<div class="causes">${c.causes.map((x) => `<span class="cause ${x.dir}">${x.label}${x.count === null ? '' : ` ${x.count} 回`}</span>`).join('')}</div>` : ''}</div>`;
 }
 
 /**
@@ -457,6 +482,7 @@ function record(ctx, w, r) {
   qz.answered++;
   qz.recorded = true;
   const at = new Date().toISOString();
+  qz.at = at;
   const pick = qz.items[qz.idx]?.pick;
   // 回答ログに出題方式と優先度を残す(スコア出題以外は方式の名前だけ。Docs/21_Quiz.md §6)
   const meta = { scheme: qz.score ?? /** @type {string} */ (st.source), P: pick ? loggedP(pick) : null };
