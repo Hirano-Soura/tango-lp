@@ -42,9 +42,9 @@ export const SCORE_COMMON = Object.freeze({ S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, 
 
 /** @type {Readonly<Record<string, Readonly<ScoreScheme>>>} */
 export const SCORE_SCHEMES = Object.freeze({
-  'G-v2': Object.freeze({ label: 'おすすめ', desc: '出す時期を少し過ぎた語から出し、今週足した語を多めに混ぜます。初めから知っていた語(初めての回答で「わかる」と答えて正解した語)は約 40 日あとに回します。', c: 13, rStar: 0.74, m: 0.43, w: 0.58, a: 120 }),
-  'E-v1': Object.freeze({ label: '定着重視', desc: '出す時期が来たばかりの語(まだ思い出せるうちの語)から出します。', c: 1, rStar: 0.85, m: 1, w: 0.25, a: 4 }),
-  'C-v1': Object.freeze({ label: '取りこぼし重視', desc: '出す時期を最も過ぎた語(いちばん忘れていそうな語)から出します。今週足した語を多めに混ぜる枠は使いません。', c: 1e12, rStar: 0.85, m: 1, w: 0, a: 4 }),
+  'G-v2': Object.freeze({ label: 'おすすめ', desc: '期限を過ぎてしばらくたった語から出し、今週足した語を多めに混ぜます。初めから知っていた語(初めての回答で「わかる」と答えて正解した語)は約 40 日あとに回します。', c: 13, rStar: 0.74, m: 0.43, w: 0.58, a: 120 }),
+  'E-v1': Object.freeze({ label: '早め重視', desc: '期限が来たばかりの語(まだ思い出せるうちの語)から出します。', c: 1, rStar: 0.85, m: 1, w: 0.25, a: 4 }),
+  'C-v1': Object.freeze({ label: '取りこぼし重視', desc: '期限を最も過ぎた語(いちばん忘れていそうな語)から出します。今週足した語を多めに混ぜる枠は使いません。', c: 1e12, rStar: 0.85, m: 1, w: 0, a: 4 }),
 });
 
 /** 既定の出題方式(設計書 §6) */
@@ -123,7 +123,7 @@ export function priority(x, c) {
  * @property {number | null} dt 最後に答えてからの時間(時間)
  * @property {number | null} x 期限比 Δt / I
  * @property {number | null} P 優先度
- * @property {number | null} R 覚え具合(推定の再生確率 e^(-Δt/Ŝ))
+ * @property {number | null} R 保持率(推定の再生確率 e^(-Δt/Ŝ))
  */
 
 /**

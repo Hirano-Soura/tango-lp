@@ -59,7 +59,7 @@ const entry = (o, at) => ({ t: at === null ? null : iso(at), self: o === 'no' ? 
 test('設定: 既定は案G(G-v2)で、§6 の値を持つ。案E は c = 1、案C は c が十分大きく今週枠を使わない', () => {
   assert.equal(DEFAULT_SCHEME, 'G-v2');
   assert.deepEqual({ ...G, desc: undefined }, { label: 'おすすめ', desc: undefined, c: 13, rStar: 0.74, m: 0.43, w: 0.58, a: 120 });
-  assert.deepEqual({ ...E, desc: undefined }, { label: '定着重視', desc: undefined, c: 1, rStar: 0.85, m: 1, w: 0.25, a: 4 });
+  assert.deepEqual({ ...E, desc: undefined }, { label: '早め重視', desc: undefined, c: 1, rStar: 0.85, m: 1, w: 0.25, a: 4 });
   assert.equal(C.c >= 1e12, true);
   assert.equal(C.w, 0);
   // 画面の名前と説明に、開発側の呼び名(案G など)と版の名前を出さない(Docs/21_Quiz.md §8)

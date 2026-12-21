@@ -162,13 +162,27 @@
   .choice.self.yes{background:var(--yesbg);border-color:var(--yesbd);color:var(--yesfg)}
   .choice.self.no{background:var(--nobg);border-color:var(--nobd);color:var(--nofg)}
   .choice.none{color:var(--sub);border-style:dashed}
-  /* スコア出題の覚え具合と前回からの時間(問題カードの上。Docs/23_Screens.md §4) */
+  /* スコア出題の保持率と前回からの時間(問題カードの上。Docs/23_Screens.md §4) */
   .recall{display:flex;flex-wrap:wrap;gap:0 22px;margin:0 0 10px;font-size:14px;line-height:1.5;color:var(--sub)}
   .recall b{font-size:20px;color:var(--ink)}
   .stagenote{font-size:12px;color:var(--sub);margin:10px 0 0}
   .stagebanner,.todaydone{font-size:12.5px;background:var(--warnbg);border:1px solid var(--warnbd);color:var(--warnfg);border-radius:8px;padding:7px 11px;margin:0 0 10px}
   .fb{margin-top:12px;font-size:14px}
   .ok{color:var(--ok)} .ng{color:var(--ng)}
+  /* 答えたあとの定着度の増減(Docs/23_Screens.md §4)。バーは左端 0%・右端 100%、変わらない部分 = 本文の色、上がった分 = 緑、下がった分 = 赤 */
+  .fix{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;margin:8px 0 12px}
+  .fixname,.causes{grid-column:1/-1}
+  .fixname{font-size:13px;color:var(--sub)}
+  .fixbar{position:relative;height:10px;background:var(--line);min-width:0}
+  .fixbar i{position:absolute;top:0;bottom:0}
+  .fixbar .keep{background:var(--ink)} .fixbar .gain{background:var(--ok)} .fixbar .loss{background:var(--ng)}
+  .fixbar::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(100% - 1px),var(--card) 0) 0 0/25% 100%}
+  .fixnum{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .fixnum b{font-size:18px} .fixnum span{font-weight:700}
+  .causes{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-size:13px;font-weight:600}
+  .cause{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .cause::before{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;color:var(--card);font-size:14px;line-height:1}
+  .cause.up::before{content:'\203A';background:var(--ok)} .cause.down::before{content:'\2039';background:var(--ng)}
   .sumgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 14px}
   .sumbox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
   .sumbox b{display:block;font-size:19px;line-height:1.35}
