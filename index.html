@@ -162,6 +162,9 @@
   .choice.self.yes{background:var(--yesbg);border-color:var(--yesbd);color:var(--yesfg)}
   .choice.self.no{background:var(--nobg);border-color:var(--nobd);color:var(--nofg)}
   .choice.none{color:var(--sub);border-style:dashed}
+  /* スコア出題の覚え具合と前回からの時間(問題カードの上。Docs/23_Screens.md §4) */
+  .recall{display:flex;flex-wrap:wrap;gap:0 22px;margin:0 0 10px;font-size:14px;line-height:1.5;color:var(--sub)}
+  .recall b{font-size:20px;color:var(--ink)}
   .stagenote{font-size:12px;color:var(--sub);margin:10px 0 0}
   .stagebanner,.todaydone{font-size:12.5px;background:var(--warnbg);border:1px solid var(--warnbd);color:var(--warnfg);border-radius:8px;padding:7px 11px;margin:0 0 10px}
   .fb{margin-top:12px;font-size:14px}
