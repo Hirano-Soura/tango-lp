@@ -3,7 +3,7 @@
 // 保存層(app/storage.js)も同じ形で IndexedDB に置き、同じ読み手で読む。仕様は Docs/22_Storage.md。
 // 版を足す・変えるときの手順は取り込み形式と同じ(Docs/20_ImportFormat.md §1。INV-3)。
 
-import { keyOf } from './word.js';
+import { keyOf, nsOf } from './word.js';
 import { readItem, BACKUP_FORMAT_PREFIX } from './importFormat.js';
 import { REVIEW, emptyRecords } from './review.js';
 import { moveKeys, duplicateKeys } from './book.js';
@@ -59,6 +59,8 @@ const TOP_KEYS = ['format', 'lang', 'exportedAt', 'words', 'added', 'records', '
  * @returns {Record<string, unknown>}
  */
 export function toBackup(book, exportedAt, lang = DEFAULT_LANG) {
+  // 混合の単語帳(?lang=all)の形は保存しない。語の鍵に言語が付いているので、保存すると元の言語の単語帳と鍵が食い違う(Docs/22_Storage.md §7)
+  if (book.words.some((w) => nsOf(w) !== undefined)) throw new Error('混合の単語帳の形は保存できません(各言語の単語帳に書きます)');
   const keys = new Set(book.words.map(keyOf));
   /** @type {Record<string, string>} */
   const added = {};
@@ -279,7 +281,7 @@ function readLogs(v, warnings) {
   }
   let bad = 0;
   for (const [k, a] of Object.entries(v)) {
-    if (Array.isArray(a) && a.every(isLogEntry)) out[k] = a.map((e) => ({ t: e.t, self: e.self, hist: e.hist, scheme: e.scheme, P: e.P }));
+    if (Array.isArray(a) && a.every(isLogEntry)) out[k] = a.map((e) => ({ t: e.t, self: e.self, hist: e.hist, scheme: e.scheme, P: e.P, ...(e.from === undefined ? {} : { from: e.from }) }));
     else bad++;
   }
   if (bad) warnings.push(`records.log の読めない回答ログ ${bad} 語分を無視しました`);
@@ -294,7 +296,9 @@ function isLogEntry(e) {
   if (!isObject(e)) return false;
   const timeOk = e.t === null || (typeof e.t === 'string' && ISO_TIME.test(e.t) && !Number.isNaN(Date.parse(e.t)));
   const pOk = e.P === null || typeof e.P === 'string' || (typeof e.P === 'number' && Number.isFinite(e.P));
-  return timeOk && (e.self === 0 || e.self === 1 || e.self === null) && (e.hist === 0 || e.hist === 1) && typeof e.scheme === 'string' && pOk;
+  // from は混合の単語帳で出した回答だけが持つ省ける欄(core/review.js の LogEntry)
+  const fromOk = e.from === undefined || typeof e.from === 'string';
+  return timeOk && (e.self === 0 || e.self === 1 || e.self === null) && (e.hist === 0 || e.hist === 1) && typeof e.scheme === 'string' && pOk && fromOk;
 }
 
 /**

@@ -2,7 +2,7 @@
 // 式・ハイパーパラメータ・枠の規則の正は Knowledge の Code/単語帳スコア出題/設計.md(§3・§4 の案G・§6・§11)。
 // 案E と案C は案G の式に別のハイパーパラメータの組(プリセット)を渡したもの。規則は Docs/21_Quiz.md §8。
 
-import { keyOf, isPhrase } from './word.js';
+import { keyOf, nsOf, isPhrase } from './word.js';
 import { answerLog } from './review.js';
 
 /** @typedef {import('./word.js').Word} Word */
@@ -17,7 +17,7 @@ const HOUR = 3600 * 1000;
  * 3 つの方式で共通の値(設計書 §3.2・§3.3・§11。どれも仮値)。
  * - S0: 不知のときの推定の安定度(時間)
  * - NEW_RATE: 各問で新語の枠を使う確率
- * - WEEK_DAYS: 今週枠の対象 = 最も新しい追加日と、その WEEK_DAYS 日前までに足した語
+ * - WEEK_DAYS: 今週枠の対象 = 最も新しい追加日と、その WEEK_DAYS 日前までに足した語(混合の単語帳では言語ごとに求めて合わせる)
  * - PREV_DEFAULT: 前の学習日が無いときに、新語停止の判定で使う問題数(模擬の初期値)
  */
 export const SCORE_COMMON = Object.freeze({ S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, PREV_DEFAULT: 30 });
@@ -245,11 +245,20 @@ export function pickNext(book, opts) {
   const unseen = sortByAdded(book, items.filter((s) => !s.seen));
   const seen = items.filter((s) => s.seen);
 
-  // 今週枠: 最も新しい追加日と、その WEEK_DAYS 日前までに足した語
+  // 今週枠: 最も新しい追加日と、その WEEK_DAYS 日前までに足した語。
+  // 混合の単語帳(?lang=all)では、言語の印ごとに最も新しい追加日を求め、各言語の今週の語を合わせる(印の無い単語帳では 1 つの束)
   if (rng() < sc.w) {
-    const newest = items.map((s) => book.added[s.key] ?? '').sort().pop() ?? '';
-    const from = newest ? daysBefore(newest, SCORE_COMMON.WEEK_DAYS) : '';
-    const inWeek = (/** @type {WordScore} */ s) => (book.added[s.key] ?? '') >= from;
+    const group = (/** @type {WordScore} */ s) => nsOf(s.word) ?? '';
+    /** @type {Map<string, string>} */
+    const newest = new Map();
+    for (const s of items) {
+      const d = book.added[s.key] ?? '';
+      if (d > (newest.get(group(s)) ?? '')) newest.set(group(s), d);
+    }
+    const inWeek = (/** @type {WordScore} */ s) => {
+      const n = newest.get(group(s)) ?? '';
+      return (book.added[s.key] ?? '') >= (n ? daysBefore(n, SCORE_COMMON.WEEK_DAYS) : '');
+    };
     const wSeen = seen.filter(inWeek);
     const wUnseen = unseen.filter(inWeek);
     if (wSeen.length && (!wUnseen.length || (Math.max(...wSeen.map((s) => /** @type {number} */ (s.x))) >= 1 && rng() < 0.5))) {

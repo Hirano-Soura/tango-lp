@@ -3,7 +3,7 @@
 // 内蔵語彙は誤答にだけ使い、問題には出さない(INV-5)。規則は Docs/21_Quiz.md §1・§2・§4。
 // 出自: toeic-drill の 単語ドリル.html(quizOptions)。
 
-import { keyOf, isPhrase, posParts, sensesOverlap } from './word.js';
+import { keyOf, nsOf, isPhrase, posParts, sensesOverlap } from './word.js';
 import { shuffle } from './random.js';
 
 /** @typedef {import('./word.js').Word} Word */
@@ -148,13 +148,17 @@ function fitsLevel(level, target) {
  * - 条件は LEVELS の順に緩め、同じ条件の中では自分の語を先に使う
  * - 正解と同じ綴りの語・訳語が同じ語・既に選んだ語と鍵が同じ語は使わない
  * - senses 未満の段では、正解とも既に選んだ誤答とも語義が重ならない語だけを使う
+ * - 自分の語は、出題する語と同じ言語の印(core/word.js の nsOf)の語だけを使う。印は混合の単語帳(?lang=all)の語だけが持つので、
+ *   1 つの言語の単語帳では今までと同じ。混合でも、段と候補がその言語の単語帳で解くときと同じになる(Docs/21_Quiz.md §9)
  *
  * @param {Word} target 出題する語
- * @param {readonly Word[]} own 自分の単語帳
+ * @param {readonly Word[]} ownAll 自分の単語帳(混合の単語帳なら全言語の語)
  * @param {ChoiceOptions} [opts]
  * @returns {ChoiceOk | ChoiceNg}
  */
-export function buildChoices(target, own, opts = {}) {
+export function buildChoices(target, ownAll, opts = {}) {
+  const ns = nsOf(target);
+  const own = ownAll.filter((w) => nsOf(w) === ns);
   const ownKeys = new Set(own.map(keyOf));
   if (!ownKeys.has(keyOf(target))) {
     throw new Error('INV-5: 自分の単語帳に無い語は出題できない: ' + keyOf(target));

@@ -27,6 +27,7 @@ const HAN = /[㐀-鿿]/;
  * @typedef {object} LangSpec
  * @property {string} id 言語の ID(URL・バックアップに入れる値。BCP 47 の主言語)
  * @property {string} name 画面に出す名前(「見出し語(英語)」「英語の音声」)
+ * @property {string} short 混合の単語帳(?lang=all)で語に添える、言語の短い印の文字(「英」)
  * @property {string} htmlLang 見出し語・例文の要素に付ける lang 属性(字形と読み上げのため)
  * @property {(s: string) => boolean} looksTerm その言語の見出し語として読めるか(前置きの文や日本語の行を見分ける)
  * @property {readonly Column[]} columns 簡易形式の列の並び。先頭は見出し語(en)
@@ -58,6 +59,7 @@ export const LANGS = Object.freeze({
   en: Object.freeze({
     id: 'en',
     name: '英語',
+    short: '英',
     htmlLang: 'en',
     // 英字を含み、かな・漢字・全角文字を含まない(授業版の looksEnglish と同じ)
     looksTerm: (/** @type {string} */ s) => !!s && /[A-Za-z]/.test(s) && !JAPANESE.test(s),
@@ -84,6 +86,7 @@ export const LANGS = Object.freeze({
   de: Object.freeze({
     id: 'de',
     name: 'ドイツ語',
+    short: '独',
     htmlLang: 'de',
     // ラテン文字(ä ö ü ß を含む)を含み、かな・漢字・全角文字を含まない
     looksTerm: (/** @type {string} */ s) => !!s && LATIN.test(s) && !JAPANESE.test(s),
@@ -118,6 +121,7 @@ export const LANGS = Object.freeze({
   zh: Object.freeze({
     id: 'zh',
     name: '中国語',
+    short: '中',
     htmlLang: 'zh-CN',
     // 漢字を含み、かなを含まない(簡体字の見出し語。日本語の文はかなで見分ける)
     looksTerm: (/** @type {string} */ s) => !!s && HAN.test(s) && !KANA.test(s),
@@ -140,6 +144,16 @@ export const LANGS = Object.freeze({
     example: '你好 | nǐ hǎo | 間 | こんにちは',
   }),
 });
+
+/**
+ * 混合の単語帳(URL の ?lang=all)。言語ではなく、画面で開ける言語(selectable)の単語帳をまとめて出題するページ(Docs/26_Languages.md §5)。
+ * id は言語の ID に使えない予約語(LANGS に同じ鍵があれば tests/core/lang.test.js が落とす)。
+ * 単語帳は持たず、dbName のデータベースには混合のページの設定だけを置く。
+ */
+export const MIXED = Object.freeze({ id: 'all', name: '混合', dbName: 'tango-lp-all' });
+
+/** 混合の単語帳にまとめる言語(画面で開ける言語。宣言の順) */
+export const MIXED_LANGS = Object.freeze(Object.values(LANGS).filter((l) => l.selectable));
 
 /** 何も指定しないときの言語。授業版と同じ挙動になる */
 export const DEFAULT_LANG_ID = 'en';

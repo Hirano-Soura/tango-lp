@@ -54,12 +54,15 @@ export const GROUP_ORDER = Object.freeze(['today', 'd1', 'd3', 'miss', 'few']);
  * - hist: 正誤(1 = 正解 / 0 = 誤答)
  * - scheme: 出題方式と設定の版の名前(G-v2 など。スコア出題以外は mix などの方式の名前、ログを入れる前の回答は legacy)
  * - P: そのときの優先度。新語の枠・今週枠から出した問題は枠の名前(new / week)。スコア出題以外は null
+ * - from: 出題したページ。混合の単語帳(?lang=all)で出した回答だけが "all" を持ち、その言語の単語帳で出した回答は持たない
+ *   (混合では全言語の語と優先度を比べて選ぶため、見直しで分けて集計できるようにする。Docs/21_Quiz.md §6)。版は v3 のまま、省ける欄として足した
  * @typedef {object} LogEntry
  * @property {string | null} t
  * @property {0 | 1 | null} self
  * @property {0 | 1} hist
  * @property {string} scheme
  * @property {number | string | null} P
+ * @property {string} [from]
  */
 
 /** ログを入れる前の回答を写したログの scheme */
@@ -113,7 +116,7 @@ export function answerLog(records, key) {
  * @param {boolean} self 第 1 段階で「わかる」と申告したか
  * @param {string} [at] 回答した日時(ISO 8601)。渡せば最後に回答した日時(last)を更新し、回答ログに 1 件足す。
  *   既存アプリとの比較テストは渡さない(既存アプリは日時を持たない)
- * @param {{ scheme: string, P: number | string | null }} [meta] 回答ログに残す出題方式と優先度
+ * @param {{ scheme: string, P: number | string | null, from?: string }} [meta] 回答ログに残す出題方式と優先度(と、混合の単語帳で出したなら from)
  * @returns {Records}
  */
 export function recordAnswer(records, key, ok, self, at, meta = { scheme: '', P: null }) {
@@ -122,7 +125,10 @@ export function recordAnswer(records, key, ok, self, at, meta = { scheme: '', P:
   const log = { ...records.log };
   if (at !== undefined) {
     // ログの無い語は、ログを入れる前の回答を先頭に写してから足す(hist は直近 KEEP 件で切れるので、あとでは分けられない)
-    log[key] = [...answerLog(records, key), { t: at, self: self ? 1 : 0, hist: ok ? 1 : 0, scheme: meta.scheme, P: meta.P }];
+    /** @type {LogEntry} */
+    const e = { t: at, self: self ? 1 : 0, hist: ok ? 1 : 0, scheme: meta.scheme, P: meta.P };
+    if (meta.from !== undefined) e.from = meta.from;
+    log[key] = [...answerLog(records, key), e];
     last[key] = at;
   }
   return {
