@@ -275,9 +275,11 @@ function renderQuiz(ctx) {
   if (st.format === 'choice' && !qz.choice) {
     qz.choice = buildChoices(cur, ctx.book.words, { builtin: BUILTIN_VOCAB, useBuiltin: ctx.settings.useBuiltin });
   }
-  const note = pick ? scoreNote(pick) : group ? groupLabel(group, ctx, cur) : orderNote(ctx, cur);
+  const note = pick ? scoreLabel(pick) : group ? groupLabel(group, ctx, cur) : orderNote(ctx, cur);
   const head = `<p class="meta">${qz.score ? `${qz.idx + 1} 問目` : `${qz.idx + 1} / ${qz.items.length}`}${st.format === 'choice' ? ` ｜ 正答 ${qz.ok} ｜ 第 ${qz.stage} 段階` : ''}` +
-    (note ? ` ｜ ${note}` : '') + '</p>' + (qz.score ? leftBanner(ctx, qz.score) : '');
+    (note ? ` ｜ ${note}` : '') + '</p>' + (pick ? recallRow(pick) : '');
+  // 今日の残りは問題カードの下に出す(カードで出した問題では、その下のボタンのさらに下)
+  const foot = qz.score ? leftBanner(ctx, qz.score) : '';
   const lang = ctx.langOf(cur);
   // 混合の単語帳では、見出し語の前に言語の短い印を付ける(どの言語の語か)
   const mark = ctx.mixed ? `<span class="langmark" title="${esc(lang.name)}">${esc(lang.short)}</span>` : '';
@@ -291,7 +293,7 @@ function renderQuiz(ctx) {
     const prev = st.format === 'card' ? '<button data-action="prev">← 前へ</button>' : '';
     return head + `<div class="q card striped"${stripeStyle(cur, '90deg')} data-action="flip">${why}${stem}${formsHtml(cur, lang)}<div class="pos">${posLine(cur)}</div>
       ${qz.reveal ? `<div class="back">${cur.ja ? jaHtml(cur.ja) : '(意味なし)'}</div><div class="ex">${back}</div>` : '<p class="meta">タップで意味を表示</p>'}
-      ${qz.reveal && cur.ex ? `<div class="rowbtns">${sayButton(ctx, cur, 'ex', '例文を聞く')}</div>` : ''}</div><div class="rowbtns">${prev}<button class="primary" data-action="next">次へ →</button>${pause}</div>`;
+      ${qz.reveal && cur.ex ? `<div class="rowbtns">${sayButton(ctx, cur, 'ex', '例文を聞く')}</div>` : ''}</div><div class="rowbtns">${prev}<button class="primary" data-action="next">次へ →</button>${pause}</div>${foot}`;
   }
   const choice = /** @type {import('../../core/distractors.js').ChoiceOk} */ (qz.choice);
   if (qz.stage === 1) {
@@ -299,7 +301,7 @@ function renderQuiz(ctx) {
       <div class="choices two"><button class="choice self yes" data-action="self" data-v="1">わかる</button>
       <button class="choice self no" data-action="self" data-v="0">わからない</button></div>
       <p class="stagenote">「わからない」は不正解として記録します。そのあとも選択肢と解説は表示されますが、そこで選んだものは記録に入りません。正直に押してください。</p>
-      <div class="rowbtns">${pause}</div></div>`;
+      <div class="rowbtns">${pause}</div></div>${foot}`;
   }
   const answered = qz.picked !== null;
   let h = head + `<div class="q striped"${stripeStyle(cur, '90deg')}>${stem}${formsHtml(cur, lang)}<div class="pos">${posLine(cur)} ｜ 意味を選んでください</div>`;
@@ -325,7 +327,7 @@ function renderQuiz(ctx) {
   } else {
     h += `<div class="rowbtns">${pause}</div>`;
   }
-  return h + '</div>';
+  return h + '</div>' + foot;
 }
 
 /**
@@ -372,14 +374,23 @@ function groupLabel(g, ctx, cur) {
 }
 
 /**
- * スコア出題の見出し: どこから出したか(新しい語・今週の語・優先度)と、出したときの覚え具合。
+ * スコア出題の見出し: どこから出したか(新しい語・今週の語・復習)。
  * @param {Pick} p
  */
-function scoreNote(p) {
+function scoreLabel(p) {
+  return `<b>${p.via === 'week' ? '今週の語' : p.item.seen ? '復習' : '新しい語'}</b>`;
+}
+
+/**
+ * スコア出題で、見出しの下に大きく出す行: 出したときの覚え具合と、前回からの時間。
+ * まだ答えていない語でも行を出す(語によって問題カードの位置が上下しないように)。
+ * @param {Pick} p
+ */
+function recallRow(p) {
   const s = p.item;
-  if (!s.seen) return `<b>${p.via === 'week' ? '今週の語' : '新しい語'}</b>(まだ回答なし)`;
-  const label = p.via === 'week' ? '<b>今週の語</b>' : '<b>復習</b>';
-  return `${label}(覚え具合 ${Math.round(/** @type {number} */ (s.R) * 100)}% ・ 前回から ${elapsed(/** @type {number} */ (s.dt))})`;
+  if (!s.seen) return '<p class="recall"><b>まだ回答なし</b></p>';
+  return `<p class="recall"><span>覚え具合 <b>${Math.round(/** @type {number} */ (s.R) * 100)}%</b></span>` +
+    `<span>前回から <b>${elapsed(/** @type {number} */ (s.dt))}</b></span></p>`;
 }
 
 /**

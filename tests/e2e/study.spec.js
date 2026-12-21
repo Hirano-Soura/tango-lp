@@ -187,3 +187,90 @@ test('スコア出題(既定の案G): 1 問ずつ出し、回答ログに方式�
   await tab(page, '学習').click();
   await expect(page.getByLabel('出題する語')).toHaveValue('E-v1');
 });
+
+/**
+ * 1 語だけの単語帳。記録を渡さなければ、まだ答えていない語。
+ * @param {{ hist: (0 | 1)[], hoursAgo: number }} [rec]
+ * @returns {import('../../core/book.js').Book}
+ */
+const ONE = (rec) => ({
+  words: [{ en: 'allocate', pos: '動', ja: '割り当てる' }],
+  added: { 'allocate|動': '2026-09-01' },
+  records: rec
+    ? { hist: { 'allocate|動': rec.hist }, self: {}, last: { 'allocate|動': new Date(Date.now() - rec.hoursAgo * 3600_000).toISOString() } }
+    : { hist: {}, self: {}, last: {} },
+  starred: [],
+});
+
+/**
+ * 上から「見出し → 覚え具合の行 → 問題カード → 今日の残り」の順に、重ならずに並ぶこと。
+ * @param {Page} page
+ * @param {string} where
+ */
+async function expectScoreLayout(page, where) {
+  const parts = [page.locator('main p.meta').first(), page.locator('main .recall'), page.locator('main .q'), page.getByText(/今日の残り/)];
+  let bottom = -1;
+  for (const [i, p] of parts.entries()) {
+    await expect(p, `${where}: ${i} 番目`).toHaveCount(1);
+    const box = await p.boundingBox();
+    if (!box) throw new Error(`${where}: ${i} 番目が見えない`);
+    expect(box.y, `${where}: ${i} 番目が前の部分より下に無い`).toBeGreaterThanOrEqual(bottom);
+    bottom = box.y + box.height;
+  }
+  await fits(page, where);
+}
+
+test('スコア出題の表示: 覚え具合と前回からの時間は見出しの下に大きく、今日の残りは問題カードの下に出す', async ({ page }) => {
+  await page.goto('/');
+  await seedBook(page, ONE({ hist: [0], hoursAgo: 5 * 24 }));
+  await tab(page, '学習').click();
+  await page.getByRole('button', { name: '始める' }).click();
+  // 第 1 段階
+  await expect(page.locator('.recall')).toHaveText(/^覚え具合 \d+%前回から 5 日$/);
+  // 今週枠から出すかは乱数で決まる(最も新しい追加日の語なので、どちらもありうる)
+  await expect(page.locator('main p.meta').first()).toHaveText(/^1 問目 ｜ 正答 0 ｜ 第 1 段階 ｜ (復習|今週の語)$/);
+  await expect(page.getByText(/今日の残り/)).toHaveText('今日の残り 1 語');
+  const size = (/** @type {string} */ sel) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  expect(await size('.recall b')).toBeGreaterThan(await size('main p.meta'));
+  await expectScoreLayout(page, '第 1 段階');
+  // 第 2 段階の答える前と後
+  await page.getByRole('button', { name: 'わかる', exact: true }).click();
+  await expectScoreLayout(page, '第 2 段階');
+  await page.locator('[data-action="pick"]').first().click();
+  await expect(page.getByRole('button', { name: '次の問題 →' })).toBeVisible();
+  await expectScoreLayout(page, '答えたあと');
+  // カード形式: 今日の残りは、カードの下のボタンよりさらに下
+  await seedBook(page, ONE({ hist: [0], hoursAgo: 5 * 24 }));
+  await tab(page, '学習').click();
+  await page.getByLabel('形式').selectOption('card');
+  await page.getByRole('button', { name: '始める' }).click();
+  await expectScoreLayout(page, 'カード');
+  const next = await page.getByRole('button', { name: '次へ →' }).boundingBox();
+  const left = await page.getByText(/今日の残り/).boundingBox();
+  expect(left?.y).toBeGreaterThanOrEqual((next?.y ?? Infinity) + (next?.height ?? 0));
+});
+
+test('スコア出題の表示: 未回答の語・残り 0 語でも同じ並びで出し、スコア出題以外では出さない', async ({ page }) => {
+  await page.goto('/');
+  // 答えたばかりの語しか無い: 残り 0 の知らせも問題カードの下
+  await seedBook(page, ONE({ hist: [1, 1, 1], hoursAgo: 3 }));
+  await tab(page, '学習').click();
+  await page.getByRole('button', { name: '始める' }).click();
+  await expect(page.locator('.recall')).toHaveText(/^覚え具合 \d+%前回から 3 時間$/);
+  await expect(page.locator('.todaydone')).toContainText('今日の残りは 0 語です');
+  await expectScoreLayout(page, '残り 0 語');
+  // まだ答えていない語
+  await seedBook(page, ONE());
+  await tab(page, '学習').click();
+  await page.getByRole('button', { name: '始める' }).click();
+  await expect(page.locator('.recall')).toHaveText('まだ回答なし');
+  await expectScoreLayout(page, '未回答の語');
+  // スコア出題以外には、どちらも無い(陽性対照: 上ではどちらも 1 つずつ出ている)
+  await page.getByRole('button', { name: '中断' }).click();
+  await page.getByRole('button', { name: 'やめて条件を変える' }).click();
+  await page.getByLabel('出題する語').selectOption('few');
+  await page.getByRole('button', { name: '始める' }).click();
+  await expect(page.locator('.stem')).toHaveText('allocate');
+  await expect(page.locator('.recall')).toHaveCount(0);
+  await expect(page.getByText(/今日の残り/)).toHaveCount(0);
+});
