@@ -174,6 +174,15 @@ test('スコア出題(既定の案G): 1 問ずつ出し、回答ログに方式�
   await page.getByRole('button', { name: '中断' }).click();
   await page.getByRole('button', { name: 'やめて条件を変える' }).click();
   await page.getByLabel('出題する語').selectOption('E-v1');
+  // 設定の保存は非同期なので、保存を見届けてから開き直す(待たずに開き直すと、保存の前に読んで既定の G-v2 に戻ることがあった)
+  await expect.poll(() => page.evaluate(async () => {
+    const path = '/app/storage.js';
+    const { openStorage } = /** @type {typeof import('../../app/storage.js')} */ (await import(path));
+    const s = await openStorage(indexedDB);
+    const { studySource } = await s.loadSettings();
+    s.close();
+    return studySource;
+  })).toBe('E-v1');
   await page.reload();
   await tab(page, '学習').click();
   await expect(page.getByLabel('出題する語')).toHaveValue('E-v1');

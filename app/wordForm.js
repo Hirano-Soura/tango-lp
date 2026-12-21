@@ -148,13 +148,14 @@ export function stripeStyle(w, dir) {
  * 変化の行(T-5.12)。見出し語の下に置き、形ごとに名前を添える(「fährt(3単現) / fuhr(過去) / ist gefahren(完了)」)。
  * 形と名前の組は core の formParts が決め、ここは HTML にするだけ。変化を持たない語(英語の語を含む)は空。
  * @param {Word} w
+ * @param {Readonly<import('../core/lang.js').LangSpec>} lang 語の言語(混合の単語帳ではページの言語と違うので、呼ぶ側が渡す。Docs/26_Languages.md §2)
  * @returns {string}
  */
-export function formsHtml(w) {
+export function formsHtml(w, lang) {
   const parts = formParts(w);
   if (!parts.length) return '';
   return `<div class="forms-row">${parts.map((p) => (p.form
-    ? `<span class="fm"><b lang="${LANG.htmlLang}">${esc(p.form)}</b><small>${esc(p.label)}</small></span>`
+    ? `<span class="fm"><b lang="${lang.htmlLang}">${esc(p.form)}</b><small>${esc(p.label)}</small></span>`
     : `<span class="none">${esc(p.label)}</span>`)).join('')}</div>`;
 }
 

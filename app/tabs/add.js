@@ -1,6 +1,7 @@
 // 追加タブ: 1 語ずつ手で足す欄・AI への依頼文(app/aiView.js)・まとめて貼り付ける取り込み(確認表。INV-2)。
 // 取り込みは 貼り付け → 確認表を作る → 行ごとに選ぶ → 確定 の順でしか単語帳を変えない。
 // 確認表の規則は Docs/20_ImportFormat.md §4、画面の規則は Docs/23_Screens.md §3。
+// 混合の単語帳(?lang=all)では語を足さない(依頼文と取り込みの読み手が言語ごとに違うため)。代わりに、各言語の単語帳の追加タブを開くボタンを出す。
 
 import { esc, actionOf, splitTags, foldOpen, bindFolds } from '../dom.js';
 import { wordFields, readWordFields, posLine, formsHtml, jaHtml, headHtml, bindTyping } from '../wordForm.js';
@@ -8,7 +9,7 @@ import { addOneWord, importIntoBook } from '../../core/book.js';
 import { parseImport } from '../../core/importFormat.js';
 import { planImport, confirmPlan } from '../../core/importPlan.js';
 import { aiHtml, bindAi, handleAiClick } from '../aiView.js';
-import { LANG } from '../lang.js';
+import { LANG, BOOK_LANGS, pageHref } from '../lang.js';
 
 /** @typedef {import('../dom.js').Ctx} Ctx */
 /** @typedef {import('../../core/importPlan.js').Plan} Plan */
@@ -49,8 +50,22 @@ const FIELD_LABEL = /** @type {Record<string, string>} */ ({
   comp: '比較級', sup: '最上級', reading: '読み',
 });
 
+/**
+ * 混合の単語帳の追加タブ。各言語の単語帳の追加タブへ移るボタンだけを出す。
+ * @param {Ctx} ctx
+ */
+function renderMixed(ctx) {
+  ctx.root.innerHTML = `<section class="panel" id="add-mixed"><h2>単語を追加</h2>
+    <p class="hint">混合の単語帳には語を足せません。AI への依頼文と取り込みの読み方が言語ごとに違うので、語はそれぞれの言語の単語帳で足します。
+      足した語は、こちらの学習にもそのまま出ます。</p>
+    <div class="rowbtns left">${BOOK_LANGS.map((l) => `<a class="linkbtn primary" href="${pageHref(l.id, 'add')}">${esc(l.name)}の単語帳で追加</a>`).join('')}</div>
+  </section>`;
+  ctx.root.onclick = null;
+}
+
 /** @param {Ctx} ctx */
 export function render(ctx) {
+  if (ctx.mixed) return renderMixed(ctx);
   ctx.root.innerHTML = `
     ${foldOpen('add-panel')}
       <summary><h2>単語を追加</h2></summary>
@@ -104,17 +119,18 @@ function bindAdd(ctx) {
   const form = /** @type {HTMLFormElement} */ (ctx.root.querySelector('#add-form'));
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const r = addOneWord(ctx.book, readWordFields(form), ctx.today, LANG);
-    if (!r.ok) {
-      message = r.error;
-      isError = true;
-      ctx.rerender();
-      return;
-    }
-    message = `「${r.key.split('|')[0]}」を追加しました(単語帳の語数: ${r.book.words.length})` +
-      (r.warnings.length ? '。' + r.warnings.join(' / ') : '');
-    isError = false;
-    await ctx.commit(r.book, `「${r.key.split('|')[0]}」を追加しました`);
+    const input = readWordFields(form);
+    await ctx.commit((book) => {
+      const r = addOneWord(book, input, ctx.today, LANG);
+      isError = !r.ok;
+      if (!r.ok) {
+        message = r.error;
+        return null;
+      }
+      const undoLabel = `「${r.key.split('|')[0]}」を追加しました`;
+      message = `${undoLabel}(単語帳の語数: ${r.book.words.length})` + (r.warnings.length ? '。' + r.warnings.join(' / ') : '');
+      return { book: r.book, undoLabel };
+    });
   };
 }
 
@@ -190,27 +206,28 @@ function bindImport(ctx) {
       importIsError = false;
       ctx.rerender();
     } else if (act === 'confirm' && plan) {
-      let r;
-      try {
-        r = importIntoBook(ctx.book, confirmPlan(plan, choices), ctx.today);
-      } catch (err) {
-        importMsg = err instanceof Error ? err.message : String(err);
-        importIsError = true;
-        ctx.rerender();
-        return;
-      }
-      plan = null;
-      choices = {};
-      importIsError = false;
-      if (!r.added && !r.updated) {
-        importMsg = '取り込む語がありませんでした(単語帳は変えていません)';
-        ctx.rerender();
-        return;
-      }
-      pasted = '';
-      const done = `取り込みました(追加 ${r.added} 語・更新 ${r.updated} 語)`;
-      importMsg = done + `。単語帳の語数: ${r.book.words.length}`;
-      await ctx.commit(r.book, done);
+      const p = plan;
+      await ctx.commit((book) => {
+        let r;
+        try {
+          r = importIntoBook(book, confirmPlan(p, choices), ctx.today);
+        } catch (err) {
+          importMsg = err instanceof Error ? err.message : String(err);
+          importIsError = true;
+          return null;
+        }
+        plan = null;
+        choices = {};
+        importIsError = false;
+        if (!r.added && !r.updated) {
+          importMsg = '取り込む語がありませんでした(単語帳は変えていません)';
+          return null;
+        }
+        pasted = '';
+        const undoLabel = `取り込みました(追加 ${r.added} 語・更新 ${r.updated} 語)`;
+        importMsg = undoLabel + `。単語帳の語数: ${r.book.words.length}`;
+        return { book: r.book, undoLabel };
+      });
     }
   };
 }
@@ -251,7 +268,7 @@ function rowHtml(row) {
   body += w ? `<span class="en" lang="${LANG.htmlLang}">${headHtml(w)}</span> <span class="meta">${posLine(w)}</span>` : `<span class="meta">${row.ref} 行目</span>`;
   body += '</div>';
   if (w) {
-    body += formsHtml(w);
+    body += formsHtml(w, LANG);
     if (w.ja) body += `<div class="ja">${jaHtml(w.ja)}</div>`;
     if (w.ex) body += `<div class="ex" lang="${LANG.htmlLang}">${esc(w.ex)}</div>`;
     const sub = [w.exJa, w.note, ...(w.tags ?? []).map((t) => '#' + t)].filter(Boolean).map(esc).join(' ／ ');

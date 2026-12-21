@@ -120,13 +120,55 @@ export function normPos(w) {
 }
 
 /**
+ * 混合の単語帳(?lang=all。Docs/26_Languages.md §5)の語が持つ、言語の印の鍵。値は言語の ID。
+ * Symbol を鍵にした項目は JSON.stringify に出ないので、保存の形に入らない。印の付いた語をバックアップの形にしようとすると
+ * core/backup.js の toBackup が止める(混合の形は保存しない)。印を付けるのは core/multiBook.js の mergeBooks だけ。
+ */
+export const NS = Symbol('tango-lp.lang');
+
+/**
+ * 語の言語の印(混合の単語帳の語だけが持つ)。印の無い語は undefined。
+ * @param {object} w
+ * @returns {string | undefined}
+ */
+export function nsOf(w) {
+  const v = /** @type {Record<symbol, unknown>} */ (w)[NS];
+  return typeof v === 'string' ? v : undefined;
+}
+
+/**
  * 語の同一性の鍵(INV-4)。同じ綴りで品詞の違う語(secure 形/動)を別の語として扱う。
  * 表示・履歴・重複除去のすべてをこの鍵で揃える。
  * 性のある語(ドイツ語の名詞)は性も鍵に入れる(der See と die See を別の語にする)。性の無い語(英語のすべての語)の鍵は授業版と同じ。
+ * 言語の印(NS)の付いた語(混合の単語帳の語)は、鍵の前に「言語:」を付ける(英語の also と ドイツ語の also を別の語にする)。
  * @param {Pick<Word, 'en' | 'pos' | 'gender'>} w
  * @returns {string}
  */
 export function keyOf(w) {
+  const base = baseKeyOf(w);
+  const ns = nsOf(w);
+  return ns === undefined ? base : ns + ':' + base;
+}
+
+/**
+ * 中身が同じかを比べるための文字列。項目の並びと、値の無い項目(undefined)の有無に依らない
+ * (保存してある単語帳を読み直すと、画面が持つものと中身は同じでも項目の並びが変わりうる)。配列の並びは見る。
+ * @param {unknown} v
+ * @returns {string}
+ */
+export function canonical(v) {
+  return JSON.stringify(v, (_, x) => (typeof x === 'object' && x !== null && !Array.isArray(x)
+    ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : x)) ?? 'undefined';
+}
+
+/**
+ * 言語の印を付けない鍵(その言語の単語帳での鍵)。印の無い語では keyOf と同じ。
+ * 印の付いた語と、印を持たない内蔵語彙を比べるときに使う。
+ * @param {Pick<Word, 'en' | 'pos' | 'gender'>} w
+ * @returns {string}
+ */
+export function baseKeyOf(w) {
   const k = w.en + '|' + normPos(w);
   return w.gender ? k + '|' + w.gender : k;
 }

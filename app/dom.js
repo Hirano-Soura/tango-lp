@@ -8,21 +8,38 @@
  */
 
 /**
- * 各タブの render が受け取る文脈。単語帳を変えるときは必ず commit を通す(保存と「元に戻す」をここで揃える)。
+ * 各タブの render が受け取る文脈。単語帳を変えるときは commit を通す(保存と「元に戻す」をここで揃える)。
+ * 1 語の回答と印は answer / toggleStar を通す。どちらも、保存してある単語帳を読み直してから変更を当てて書く。
  * バックアップからの復元とその取り消しだけは restore / undoRestore を通す。
  * @typedef {object} Ctx
  * @property {HTMLElement} root タブの中身を描く場所
  * @property {Book} book 今の単語帳
  * @property {Settings} settings
  * @property {string} today 今日(YYYY-MM-DD)
- * @property {(next: Book, undoLabel?: string) => Promise<void>} commit 保存して描き直す。undoLabel を渡すと「元に戻す」を出す
+ * @property {(op: (book: Book) => Change | null) => Promise<void>} commit 保存してある単語帳を読み直して op に渡し、返した単語帳を保存して描き直す
+ *   (画面の book は、別のタブで変わっていれば古い。op は渡された book だけを使う)。op が null を返したら、保存せずに今の単語帳で描き直す
+ * @property {() => Promise<Book>} reload 保存してある単語帳を読み直す(描き直さない)
  * @property {(next: Settings) => Promise<void>} setSettings
  * @property {(next: Book) => Promise<void>} restore バックアップで単語帳の全体を置き換える。直前の単語帳は次の復元まで退避する(Docs/22_Storage.md §3)
  * @property {boolean} canUndoRestore 復元の直前の単語帳が退避してあるか
  * @property {() => Promise<void>} undoRestore 退避した単語帳に戻す。復元のあとの変更は消える
  * @property {(tab: TabId) => void} go
  * @property {() => void} rerender
+ * @property {boolean} mixed 混合の単語帳のページ(?lang=all)か。混合では book は各言語の単語帳をまとめた読み取り用の形で、commit・restore は使えない
+ * @property {(w: Word) => Readonly<LangSpec>} langOf 語の言語(1 つの言語の単語帳ではその言語。混合では語の言語の印から引く)
+ * @property {(w: Word, ok: boolean, self: boolean, at: string, meta: { scheme: string, P: number | string | null }) => Promise<void>} answer
+ *   1 回の回答を、語の元の言語の単語帳に記録する(読んでから 1 件足して書く。Docs/22_Storage.md §4)。混合では回答ログに from: "all" を付ける
+ * @property {(key: string) => Promise<void>} toggleStar 語の印を付け外す(answer と同じく元の言語の単語帳に書く)
+ * @property {(w: Word) => Settings} speechOf 語を読み上げるときの設定(混合では、語の言語の単語帳で選んだ声にする)
  */
+
+/**
+ * commit に渡す変更の結果。undoLabel は「元に戻す」に添える文。
+ * @typedef {{ book: Book, undoLabel: string }} Change
+ */
+
+/** @typedef {import('../core/word.js').Word} Word */
+/** @typedef {import('../core/lang.js').LangSpec} LangSpec */
 
 /**
  * HTML に埋め込む文字列のエスケープ。利用者の入力は必ずこれを通してから innerHTML に入れる。

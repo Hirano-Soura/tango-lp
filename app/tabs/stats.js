@@ -1,10 +1,11 @@
 // 記録タブ: 語ごとの正誤・思い違いの集計、並べ替え、CSV の保存(Docs/21_Quiz.md §6)。
+// 混合の単語帳(?lang=all)では全言語の語を並べ、言語の列を足す(CSV にも言語の列を足す。core/review.js の statsCsv)。
 
 import { esc, actionOf, download } from '../dom.js';
 import { allStats, sortStats, statsCsv, firstDates } from '../../core/review.js';
 import { sessionsOf } from '../../core/book.js';
 import { transBadge, jaHtml, headHtml, posChips } from '../wordForm.js';
-import { LANG } from '../lang.js';
+import { PAGE } from '../lang.js';
 import { SCORE_SCHEMES, DEFAULT_SCHEME, isScoreScheme, scoreOf } from '../../core/scoreOrder.js';
 
 /** @typedef {import('../dom.js').Ctx} Ctx */
@@ -50,10 +51,11 @@ export function render(ctx) {
   if (!rows.length) {
     h += `<p class="empty">${all.length ? 'まだ回答した語がありません。学習タブで解くと、ここに記録が出ます。' : '単語帳が空です。'}</p>`;
   } else {
-    h += '<div class="tablewrap"><table><thead><tr><th>見出し語</th><th>回答</th><th>正答率</th><th>思い違い</th><th>覚え具合</th><th>直近の正誤</th></tr></thead><tbody>';
+    h += `<div class="tablewrap"><table><thead><tr>${ctx.mixed ? '<th>言語</th>' : ''}<th>見出し語</th><th>回答</th><th>正答率</th><th>思い違い</th><th>覚え具合</th><th>直近の正誤</th></tr></thead><tbody>`;
     for (const s of rows) {
       const hist = s.pairs.slice(-10).map((p) => `<i class="${p.ok ? 'o' : 'x'}${p.self === false ? ' u' : ''}">${p.ok ? '○' : '×'}</i>`).join('');
-      h += `<tr data-key="${esc(s.key)}"><td><span class="en" lang="${LANG.htmlLang}">${s.starred ? '<span class="star on">★</span>' : ''}${headHtml(s.w)}</span>
+      const lang = ctx.langOf(s.w);
+      h += `<tr data-key="${esc(s.key)}">${ctx.mixed ? `<td><span class="langmark" title="${esc(lang.name)}">${esc(lang.short)}</span></td>` : ''}<td><span class="en" lang="${lang.htmlLang}">${s.starred ? '<span class="star on">★</span>' : ''}${headHtml(s.w)}</span>
         <div class="meta">${posChips(s.w)}${transBadge(s.w)} ${jaHtml(s.w.ja)}${s.often ? ' ・ <span class="ng">よく間違える</span>' : ''}</div></td>
         <td>${s.n}</td><td>${pct(s.acc)}</td><td${s.mis ? ' class="mb"' : ''}>${s.mis}${s.said ? ` / ${s.said}` : ''}</td>
         <td>${pct(recall(s))}</td><td class="hist">${hist}</td></tr>`;
@@ -68,7 +70,9 @@ export function render(ctx) {
     if (el.dataset.action === 'scope') onlyAnswered = !onlyAnswered;
     if (el.dataset.action === 'csv') {
       // Excel で文字化けしないよう、BOM はファイルに書き出すここで付ける
-      download(`tango-drill_記録_${ctx.today}.csv`, String.fromCharCode(0xfeff) + statsCsv(rows.length ? rows : all, dates), 'text/csv');
+      // 混合の単語帳は、ファイル名にページの名前を入れ、言語の列を足す
+      const langOf = ctx.mixed ? (/** @type {import('../../core/review.js').Stat} */ s) => ctx.langOf(s.w).name : undefined;
+      download(`tango-drill_記録_${ctx.mixed ? PAGE.id + '_' : ''}${ctx.today}.csv`, String.fromCharCode(0xfeff) + statsCsv(rows.length ? rows : all, dates, langOf), 'text/csv');
       return;
     }
     ctx.rerender();

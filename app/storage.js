@@ -12,9 +12,9 @@ import { LANG } from './lang.js';
 
 /**
  * データベース名。新LP版(tango-lp)は授業版(tango-drill)と同じ hirano-soura.github.io に置くため、名前を変えて単語帳を分ける
- * (IndexedDB はオリジンで分かれ、パスでは分かれない。Docs/22_Storage.md §1・UPSTREAM.md)。
+ * (IndexedDB はオリジンで分かれ、パスでは分かれない。Docs/22_Storage.md §4・UPSTREAM.md)。
  * 授業版の名前 UPSTREAM_DB_NAME へ戻すと、同じブラウザで授業版と同じ単語帳を読み書きする(tests/app/storage.test.js が落とす)。
- * 名前の正は言語の設定(core/lang.js の dbName)。画面の言語(app/lang.js。第3段では英語だけ)の名前を使う。言語ごとに開き分けるのは第4b段。
+ * 名前の正は言語の設定(core/lang.js の dbName)。既定は画面の言語(app/lang.js の LANG)の名前で、混合のページは言語ごとの保存層を openStorage の lang で開き分ける。
  */
 export const DB_NAME = LANG.dbName;
 /** 授業版のデータベース名(検査で「戻っていない」ことを確かめるためだけに使う) */
@@ -62,7 +62,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
 /**
  * @typedef {object} Storage
  * @property {(today: string) => Promise<Loaded>} load 何も保存されていなければ空の単語帳を返す
- * @property {(book: Book) => Promise<void>} save
+ * @property {(book: Book) => Promise<void>} save 渡した単語帳で全体を上書きする。画面の操作には使わない(別のタブが書いた分を消す。update を使う)
+ * @property {(today: string, fn: (book: Book) => Book | null) => Promise<Book>} update 保存してある単語帳を読み、fn で変えた単語帳を書く。
+ *   fn が null を返したら何も書かず、読んだ単語帳を返す。
+ *   読むと書くを 1 つのトランザクションで行う(別のタブ・混合のページが同じ単語帳に書いた分を上書きしない。Docs/22_Storage.md §4)。書いた単語帳を返す
  * @property {(book: Book) => Promise<void>} restore 今の単語帳を退避してから、渡した単語帳で置き換える(C1)
  * @property {() => Promise<boolean>} canUndo 復元の直前の単語帳が退避してあるか
  * @property {() => Promise<void>} undoRestore 退避した単語帳に戻し、退避を消す。復元のあとの変更は消える
@@ -95,6 +98,38 @@ export async function openStorage(factory, opts = {}) {
       await write(db, (s) => {
         s.put(toBackup(book, now(), lang), BOOK);
       });
+    },
+
+    async update(today, fn) {
+      /** @type {Book | undefined} */
+      let next;
+      /** @type {unknown} */
+      let fail;
+      try {
+        await write(db, (s) => {
+          const req = s.get(BOOK);
+          req.onsuccess = () => {
+            try {
+              let cur = emptyBook();
+              if (req.result !== undefined) {
+                const r = readBackup(req.result, { today, lang });
+                if (r.fatal !== undefined || !r.book) throw new Error('保存してある単語帳が読めません: ' + r.fatal);
+                cur = r.book;
+              }
+              const changed = fn(cur);
+              next = changed ?? cur;
+              if (changed) s.put(toBackup(changed, now(), lang), BOOK);
+            } catch (e) {
+              // 読めない・変えられないときは何も書かない(読めない中身を空の単語帳で上書きしない)
+              fail = e;
+              s.transaction.abort();
+            }
+          };
+        });
+      } catch (e) {
+        throw fail ?? e;
+      }
+      return /** @type {Book} */ (next);
     },
 
     async restore(book) {

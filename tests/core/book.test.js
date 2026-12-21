@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  emptyBook, moveKeys, countBook, duplicateKeys, sessionsOf, importIntoBook, addOneWord, editWord, deleteWord, toggleStar,
+  emptyBook, moveKeys, countBook, duplicateKeys, sessionsOf, importIntoBook, addOneWord, editWord, deleteWord, toggleStar, undoChange,
 } from '../../core/book.js';
 import { parseImport } from '../../core/importFormat.js';
 import { planImport, confirmPlan } from '../../core/importPlan.js';
@@ -246,4 +246,62 @@ test('countBook: 記録件数は正誤の記録の総数(消した語の分も�
 test('duplicateKeys: 品詞の括弧書きだけが違う語は同じ鍵として重なる(INV-4)', () => {
   assert.deepEqual(duplicateKeys([{ en: 'a', pos: '名' }, { en: 'a', pos: '動' }]), []);
   assert.deepEqual(duplicateKeys([{ en: 'a', pos: '名' }, { en: 'a', pos: '名(可算)' }]), ['a|名']);
+});
+
+// --- 「元に戻す」(直前の変更だけを取り消す) --------------------------------------------------------
+
+/** @returns {Book} */
+const undoSample = () => ({
+  words: [{ en: 'a', pos: '名', ja: 'あ' }, { en: 'b', ja: 'い' }],
+  added: { 'a|名': '2026-12-01', 'b|': '2026-12-02' },
+  records: { hist: { 'a|名': [1], 'b|': [0] }, self: { 'a|名': [1], 'b|': [0] }, last: { 'b|': '2026-12-03T00:00:00.000Z' }, log: {} },
+  starred: ['b|', 'a|名'],
+});
+/** @param {Book} b @param {string} key */
+const answerIn = (b, key) => ({ ...b, records: recordAnswer(b.records, key, true, true, '2026-12-21T00:00:00.000Z', { scheme: 'G-v2', P: null }) });
+
+test('undoChange: 何も挟まらなければ、追加・編集(鍵が変わる)・削除のどれも、直前の単語帳にそのまま戻る', () => {
+  const before = undoSample();
+  const add = addOneWord(before, { en: 'c', pos: '名', ja: 'う' }, '2026-12-21');
+  const edit = editWord(before, 'b|', { en: 'b', pos: '動', ja: 'い' });
+  assert.ok(add.ok && edit.ok);
+  assert.deepEqual(Object.keys(edit.book.records.hist), ['a|名', 'b|動']);
+  for (const after of [add.book, edit.book, deleteWord(before, 'b|')]) {
+    const back = undoChange(after, before, after);
+    assert.ok(back);
+    assert.deepEqual({ ...back, starred: [...back.starred].sort() }, { ...before, starred: [...before.starred].sort() });
+  }
+});
+
+test('undoChange: 変更のあとに別のタブで付いた記録と印は残す。項目の並びだけの違いは同じとみなす', () => {
+  const before = undoSample();
+  const after = deleteWord(before, 'b|');
+  const cur = toggleStar(answerIn({ ...after, words: [{ ja: 'あ', pos: '名', en: 'a' }] }, 'a|名'), 'a|名');
+  const back = undoChange(cur, before, after);
+  assert.ok(back);
+  assert.deepEqual(back.words, before.words);
+  assert.deepEqual(back.records.hist, { 'a|名': [1, 1], 'b|': [0] });
+  assert.equal(back.records.log?.['a|名'].length, 2);
+  assert.deepEqual(back.added, before.added);
+  assert.deepEqual(back.starred, ['b|']);
+});
+
+test('undoChange: 変更が触ったところが別に変わっていたら null(語が足された・鍵を移した先の語に答えた)', () => {
+  const before = undoSample();
+  const after = deleteWord(before, 'b|');
+  const other = addOneWord(after, { en: 'z', pos: '名', ja: 'ん' }, '2026-12-21');
+  assert.ok(other.ok);
+  assert.equal(undoChange(other.book, before, after), null);
+  const edit = editWord(before, 'b|', { en: 'b', pos: '動', ja: 'い' });
+  assert.ok(edit.ok);
+  assert.equal(undoChange(answerIn(edit.book, 'b|動'), before, edit.book), null);
+});
+
+test('確認表の指紋は項目の並びに依らない(読み直した単語帳でも確定できる)。中身が違えば断る', () => {
+  const b = undoSample();
+  const c = confirmed(b, 'c | 名 | う');
+  const reread = { ...b, words: b.words.map((w) => /** @type {typeof w} */ (Object.fromEntries(Object.entries(w).reverse()))) };
+  assert.equal(importIntoBook(reread, c, '2026-12-21').added, 1);
+  const changed = { ...b, words: b.words.map((w) => ({ ...w, ja: w.ja + '!' })) };
+  assert.throws(() => importIntoBook(changed, c, '2026-12-21'), /単語帳が変わりました/);
 });

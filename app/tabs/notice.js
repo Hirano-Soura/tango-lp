@@ -4,10 +4,10 @@
 // お知らせは 1 つずつ開閉できる欄にする(既定は閉じている。開閉はタブを移っても残る。app/dom.js の foldOpen)。
 
 import { esc, actionOf, unfold, foldOpen, bindFolds } from '../dom.js';
-import { NOTICES, noticesFor } from '../../core/notices.js';
+import { NOTICES, noticesForLangs } from '../../core/notices.js';
 import { needsTrans } from '../../core/word.js';
 import { prepareTrans } from '../aiView.js';
-import { LANG } from '../lang.js';
+import { BOOK_LANGS, pageHref } from '../lang.js';
 
 /** @typedef {import('../dom.js').Ctx} Ctx */
 /** @typedef {import('../../core/notices.js').Notice} Notice */
@@ -25,7 +25,7 @@ export function setFresh(ids) {
 
 /** @param {Ctx} ctx */
 export function render(ctx) {
-  ctx.root.innerHTML = noticesFor(NOTICES, LANG).map((n) => noticeHtml(ctx, n)).join('');
+  ctx.root.innerHTML = noticesForLangs(NOTICES, BOOK_LANGS).map((n) => noticeHtml(ctx, n)).join('');
   bindFolds(ctx.root);
   ctx.root.onclick = (e) => {
     if (actionOf(e)?.dataset.action !== 'notice-trans') return;
@@ -60,6 +60,11 @@ function noticeHtml(ctx, n) {
  * @returns {string}
  */
 function transAction(ctx) {
+  // 混合の単語帳では依頼文を作らず(追加タブが無い)、自他を持つ言語の単語帳の通知タブへ案内する
+  if (ctx.mixed) {
+    const langs = BOOK_LANGS.filter((l) => l.fields.includes('trans'));
+    return `<div class="rowbtns left">${langs.map((l) => `<a class="linkbtn" href="${pageHref(l.id, 'notice')}">${esc(l.name)}の単語帳で補う</a>`).join('')}</div>`;
+  }
   const n = ctx.book.words.filter(needsTrans).length;
   if (!n) return '<p class="hint" id="trans-count">今の単語帳には、自他の無い動詞はありません。</p>';
   return `<p class="hint" id="trans-count">今の単語帳に、自他の無い動詞が ${n} 語あります。</p>
