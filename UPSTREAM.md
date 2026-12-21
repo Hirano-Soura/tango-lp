@@ -39,8 +39,9 @@ git fetch upstream && git log a84a4870479849e39889a6b6de90c58abd397d91..upstream
 | ドイツ語: `core/inflection.js`(性・格支配・変化)・語の鍵に性(`core/word.js` の `keyOf`。性の無い語は授業版と同じ)・ドイツ語の依頼文(版は `Docs/26_Languages.md` §4)・`?lang=de`(`app/lang.js`)・言語ごとのデータベース・バックアップの `lang` 欄(`core/backup.js`)・入力欄と表示(`app/wordForm.js`)・お知らせの `requires`(`core/notices.js`) | 学習ポータル 項目37 第4a・4b段 | `tests/core/german.test.js`・`tests/app/langBook.test.js`・`tests/e2e/german.spec.js`(陽性対照つき)。英語の検査はそのまま通る |
 | スコア出題(`core/scoreOrder.js`)・回答ログ(`core/review.js` の `answerLog` と `recordAnswer` の 6 番目の引数)・バックアップ `tango-drill-backup/v3`(`records.log`)・学習タブの既定を案G に・記録タブの覚え具合(`Docs/21_Quiz.md` §8) | 本人の指定(2026-12-17)。2026-12-18 に授業版へ移した(授業版 `0.25.0`、PR #8。下の「取り込まなかったコミット」)。**バックアップの版の名前は授業版と同じ系統なので、授業版に v3 を別の中身で足さない**(移すときはこの v3 をそのまま移す) | `tests/core/scoreOrder.test.js`・`tests/core/backup.test.js`(v3 の見本と陽性対照) |
 | 品詞の色(`core/word.js` の `POS_COLOR_KEYS`・`posColorParts`・`posColorKeys`、`app/wordForm.js` の `posChips`・`stripeStyle`、`index.html` の `--pos-<鍵>`)と、ドイツ語の変化の行(`core/inflection.js` の `formParts`、`app/wordForm.js` の `formsHtml`)。`posLine` から変化を外した。新LP版 `0.31.0`(T-5.11・T-5.12。`Docs/23_Screens.md` §5) | 本人の要望(2026-12-18)。品詞の色は 2026-12-20 に授業版へ移した(授業版 `0.26.0`、PR #9。下の「取り込まなかったコミット」)。変化の行はドイツ語だけなので返さない | `tests/core/posColor.test.js`・`tests/e2e/posColor.spec.js`・`tests/core/german.test.js`・`tests/e2e/german.spec.js`(どれも陽性対照つき) |
+| 混合の単語帳(`?lang=all`): `core/multiBook.js`・言語の印(`core/word.js` の `NS`・`nsOf`・`baseKeyOf` と `keyOf`)・今週枠と誤答を言語ごとに(`core/scoreOrder.js`・`core/distractors.js`)・回答ログの省ける欄 `from`(`core/review.js`・`core/backup.js`)・読み直してから書く `update`(`app/storage.js`)・言語の切り替えと `?tab=`(`app/lang.js`・`app/main.js`)。新LP版 `0.32.0`(T-5.13。`Docs/26_Languages.md` §5) | 本人の要望(2026-12-21)。授業版は英語だけなので返さない。`from` は授業版の読み手が読み飛ばす(`Docs/22_Storage.md` §2) | `tests/core/multiBook.test.js`・`tests/app/mixed.test.js`・`tests/e2e/mixed.spec.js`(陽性対照つき)。印の無い単語帳の検査はそのまま通る |
 | 版の系統: `0.24.0` の後を授業版と別に数える(`0.25.0` から) | 授業版の版上げは `feat` のコミットの中にあり、どちらの系統にしても取り込みで版の行は衝突する。新LP版の変更を版で区別できる方を選んだ | `tests/core/version.test.js`(3 か所の一致) |
-| データベース名 `tango-drill` → `tango-lp`(`app/storage.js` の `DB_NAME`。名前の正は `core/lang.js` の `dbName`) | 授業版と同じ `hirano-soura.github.io` に置くと、IndexedDB がパスで分かれないため、同じブラウザで同じ単語帳を読み書きしてしまう(`Docs/22_Storage.md` §1) | `tests/app/storage.test.js` の「新LP版:」の 2 本(戻すと落ちる陽性対照つき) |
+| データベース名 `tango-drill` → `tango-lp`(`app/storage.js` の `DB_NAME`。名前の正は `core/lang.js` の `dbName`) | 授業版と同じ `hirano-soura.github.io` に置くと、IndexedDB がパスで分かれないため、同じブラウザで同じ単語帳を読み書きしてしまう(`Docs/22_Storage.md` §4) | `tests/app/storage.test.js` の「新LP版:」の 2 本(戻すと落ちる陽性対照つき) |
 
 ## 取り込まなかったコミット
 
@@ -53,5 +54,5 @@ git fetch upstream && git log a84a4870479849e39889a6b6de90c58abd397d91..upstream
 
 - (決めた: 2026-11-15)新LP版の版は授業版と別の系統で数える(`0.25.0` から。`Docs/53_Versions.md` §1)。
   取り込みで版の 3 か所(`core/version.js`・`package.json` と `package-lock.json`・`Docs/53_Versions.md`)がぶつかったら新LP版の値を残し、新LP版の規則で上げ直す
-- 書き出すファイル名(`tango-drill_backup_…json` など)とバックアップ形式の名前(`tango-drill-backup/v2`)は授業版のまま。
+- 書き出すファイル名(`tango-drill_backup_…json` など)とバックアップ形式の名前(`tango-drill-backup/v3`)は授業版のまま。
   形式の名前が同じなので、授業版のバックアップを新LP版で読み込める(項目37 第1段の移行に使う)
