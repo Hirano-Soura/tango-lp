@@ -266,7 +266,7 @@ function rowHtml(row) {
   body += w ? `<span class="en" lang="${LANG.htmlLang}">${headHtml(w)}</span> <span class="meta">${posLine(w)}</span>` : `<span class="meta">${row.ref} 行目</span>`;
   body += '</div>';
   if (w) {
-    body += formsHtml(w);
+    body += formsHtml(w, LANG);
     if (w.ja) body += `<div class="ja">${jaHtml(w.ja)}</div>`;
     if (w.ex) body += `<div class="ex" lang="${LANG.htmlLang}">${esc(w.ex)}</div>`;
     const sub = [w.exJa, w.note, ...(w.tags ?? []).map((t) => '#' + t)].filter(Boolean).map(esc).join(' ／ ');

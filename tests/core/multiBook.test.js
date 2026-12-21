@@ -215,3 +215,19 @@ test('記録の CSV: 混合の単語帳では先頭に言語の列を足す。�
   assert.equal(withLang[0], ['lang', ...CSV_COLUMNS].join(','));
   assert.deepEqual(withLang.slice(1).map((l) => l.split(',')[0]), ['英語', 'ドイツ語']);
 });
+
+test('混合でも、自分の語と鍵が同じ内蔵語彙は誤答に並べない(訳が違っても。Docs/21_Quiz.md §2)', () => {
+  const en = bookOf([['hand', '2026-12-10', '手'], ['budget', '2026-12-10', '予算'], ['river', '2026-12-10', '雲'], ['cloud', '2026-12-10', '雲']]);
+  // river と cloud は訳が同じで片方しか使えないので、3 つ目の誤答は必ず内蔵語彙から選ぶ。自分の budget とは訳が違い、語義も重ならない内蔵の budget と、ほかの内蔵語彙
+  const builtin = [{ en: 'budget', pos: '名', ja: '経費の見積もり' }, { en: 'table', pos: '名', ja: '机' }];
+  const m = mergeBooks([{ lang: EN, book: en }, { lang: DE, book: bookOf([['Hund', '2026-12-10', '犬']]) }]);
+  const target = /** @type {Word} */ (m.book.words.find((w) => w.en === 'hand'));
+  let sawBuiltin = 0;
+  for (let i = 0; i < 40; i++) {
+    const c = buildChoices(target, m.book.words, { builtin });
+    assert.ok(c.ok);
+    assert.ok(c.options.filter((o) => o.word.en === 'budget').length <= 1, 'budget が 2 つ並んだ');
+    if (c.options.some((o) => o.source === 'builtin')) sawBuiltin++;
+  }
+  assert.ok(sawBuiltin > 0, '内蔵語彙を 1 度も使わず、検査が空振りしている');
+});

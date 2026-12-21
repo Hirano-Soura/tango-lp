@@ -17,7 +17,7 @@ test('既定の言語は英語で、langOf で同じ設定を引ける', () => {
 test('どの言語も、全項目を宣言している(宣言の漏れを消費側で拾わない)', () => {
   for (const [id, l] of Object.entries(LANGS)) {
     assert.equal(l.id, id);
-    for (const k of /** @type {const} */ (['name', 'htmlLang', 'dbName'])) assert.ok(l[k], `${id}.${k}`);
+    for (const k of /** @type {const} */ (['name', 'short', 'htmlLang', 'dbName'])) assert.ok(l[k], `${id}.${k}`);
     assert.equal(typeof l.looksTerm, 'function', `${id}.looksTerm`);
     assert.ok(l.prompt === null || typeof l.prompt === 'string', `${id}.prompt`);
     assert.ok(l.speech.prefix && l.speech.regions.length && l.speech.addHint, `${id}.speech`);

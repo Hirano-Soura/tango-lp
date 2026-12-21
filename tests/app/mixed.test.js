@@ -91,6 +91,13 @@ test('update: 渡した関数が投げたら何も書かず、その誤りを返
   await s.save(sample());
   await assert.rejects(s.update(TODAY, () => { throw new Error('わざと'); }), /わざと/);
   assert.deepEqual((await s.load(TODAY)).book.records.log, {});
+  // 読めない中身(ドイツ語の単語帳として開いた英語の単語帳): 渡した関数を呼ばず、保存してある中身も変えない
+  const de = await openStorage(factory, { name: LANG.dbName, lang: LANGS.de, now: () => NOW });
+  let called = false;
+  await assert.rejects(de.update(TODAY, (book) => { called = true; return book; }), /読めません/);
+  assert.equal(called, false);
+  assert.deepEqual((await s.load(TODAY)).book.words, sample().words);
+  de.close();
   // 何も保存していなければ空の単語帳を渡す
   const empty = await openStorage(new IDBFactory(), { now: () => NOW });
   const r = await empty.update(TODAY, (book) => ({ ...book, starred: ['x'] }));

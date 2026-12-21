@@ -81,7 +81,7 @@ function wordsHtml(ctx) {
       <button class="star${star.has(k) ? ' on' : ''}" data-action="star" aria-pressed="${star.has(k)}" aria-label="印">★</button>
       <div class="body">
         <div>${ctx.mixed ? `<span class="langmark" title="${esc(lang.name)}">${esc(lang.short)}</span>` : ''}<span class="en${isPhrase(w) ? ' ph' : ''}" lang="${lang.htmlLang}">${headHtml(w)}</span> <span class="meta">${posLine(w)}</span></div>
-        ${formsHtml(w)}<div class="ja">${jaHtml(w.ja)}</div>
+        ${formsHtml(w, lang)}<div class="ja">${jaHtml(w.ja)}</div>
         ${w.ex ? `<div class="ex" lang="${lang.htmlLang}">${esc(w.ex)}</div>` : ''}${sub ? `<div class="ex">${sub}</div>` : ''}
         <div class="meta">${meta}</div>
       </div>

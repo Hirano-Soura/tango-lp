@@ -147,7 +147,7 @@ export const LANGS = Object.freeze({
 
 /**
  * 混合の単語帳(URL の ?lang=all)。言語ではなく、画面で開ける言語(selectable)の単語帳をまとめて出題するページ(Docs/26_Languages.md §5)。
- * id は言語の ID に使えない予約語(LANGS に同じ鍵があれば tests/core/lang.test.js が落とす)。
+ * id は言語の ID に使えない予約語(LANGS に同じ鍵があれば tests/core/multiBook.test.js が落とす)。
  * 単語帳は持たず、dbName のデータベースには混合のページの設定だけを置く。
  */
 export const MIXED = Object.freeze({ id: 'all', name: '混合', dbName: 'tango-lp-all' });

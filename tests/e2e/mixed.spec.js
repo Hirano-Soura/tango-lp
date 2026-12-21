@@ -111,6 +111,7 @@ test('混合の学習: 両方の言語の語を出し、答えた記録はその
     marks.push((await page.locator('.stemrow .langmark').textContent()) ?? '');
     // 見出し語の lang 属性は語の言語
     expect(await page.locator('.stem').getAttribute('lang')).toBe(marks[i] === '独' ? 'de' : 'en');
+    for (const b of await page.locator('.forms-row b').all()) expect(await b.getAttribute('lang')).toBe(marks[i] === '独' ? 'de' : 'en');
     await page.getByRole('button', { name: 'わからない', exact: true }).click();
     await page.locator('[data-action="pick"]').first().click();
     await page.getByRole('button', { name: '次の問題 →' }).click();
@@ -159,6 +160,9 @@ test('混合の単語帳タブ: 言語の印を付けて全言語の語を並べ
   const words = page.locator('ul.words > li');
   await expect(words).toHaveCount(4);
   await expect(words.locator('.langmark')).toHaveText(['英', '英', '独', '独']);
+  // 変化の行(die Hunde)も、ページの言語(英語)ではなく語の言語の lang 属性を持つ
+  await expect(words.locator('.forms-row b')).toHaveText(['die Hunde']);
+  await expect(words.locator('.forms-row b')).toHaveAttribute('lang', 'de');
   await expect(page.getByRole('button', { name: '編集' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '削除' })).toHaveCount(0);
   await page.getByLabel('絞り込み').fill('ドイツ語');
@@ -189,4 +193,33 @@ test('混合の記録・設定タブ: 記録に言語の列、設定にバック
   await expect(page.locator('#backup-file')).toHaveCount(0);
   await expect(page.locator('#speechVoice')).toHaveCount(0);
   await fits(page, '設定タブ');
+});
+
+test('?tab=notice で通知タブから始めても、タブを押して開いたときと同じく既読になり、赤い点が消えて「新着」が付く', async ({ page }) => {
+  await seedBoth(page);
+  // 陽性対照: ほかのタブから始めると、読んでいない重要なお知らせの点が出る
+  await page.goto('/?lang=all&tab=list');
+  const dot = page.locator('[data-tab="notice"] .dot');
+  await expect(dot).toHaveCount(1);
+  await page.goto('/?lang=all&tab=notice');
+  await expect(tab(page, '通知')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('main')).toContainText('新着');
+  await expect(dot).toHaveCount(0);
+  // 既読は残る(開き直しても点が出ない)
+  await page.goto('/?lang=all&tab=list');
+  await expect(tab(page, '単語帳')).toHaveAttribute('aria-selected', 'true');
+  await expect(dot).toHaveCount(0);
+});
+
+test('内蔵語彙を切っていて、語が 4 語未満の言語があれば、その言語の名前を挙げてカードで出すと知らせる(ほかの言語が 4 語以上でも)', async ({ page }) => {
+  const de = DE_BOOK();
+  de.words = [...de.words, { en: 'Tisch', pos: '名', gender: 'm', ja: '机' }, { en: 'laufen', pos: '動', ja: '走る' }];
+  await page.goto('/?lang=de');
+  await langBook(page, 'en', 'save', EN_BOOK());
+  await langBook(page, 'de', 'save', de);
+  await page.goto('/?lang=all&tab=settings');
+  await page.getByLabel('4 択の誤答に内蔵の語彙を使う').uncheck();
+  await tab(page, '学習').click();
+  await expect(page.locator('.stagebanner')).toContainText('英語の語が 4 語未満');
+  await expect(page.locator('.stagebanner')).not.toContainText('ドイツ語');
 });

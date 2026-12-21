@@ -1,7 +1,7 @@
 // 画面の入口: 保存層を開き、7 つのタブを切り替える。単語帳を変える操作は commit を通す
 // (バックアップからの復元とその取り消しだけは restore / undoRestore を通す)。
 // 「元に戻す」は直前の追加・編集・削除・取り込みの確定だけを 1 段取り消す(次に単語帳を変えると消える)。
-// 回答と印は answer / toggleStar を通し、保存してある単語帳を読んでから 1 件足して書く(Docs/22_Storage.md §7)。
+// 回答と印は answer / toggleStar を通し、保存してある単語帳を読んでから 1 件足して書く(Docs/22_Storage.md §4)。
 // 混合の単語帳(?lang=all。Docs/26_Languages.md §5)は、画面で開ける言語の単語帳をすべて開き、まとめた読み取り用の形を見せる。
 // 混合では回答と印を元の言語の単語帳に書き、まとめ直す。混合の形は保存しない。
 
@@ -261,6 +261,8 @@ async function main() {
   speech.onVoicesChanged(() => {
     if (app.tab === 'settings' || app.tab === 'study') render();
   });
+  // ?tab=notice で通知タブから始めたときも、タブを押して開いたとき(go)と同じく既読にする
+  if (app.tab === 'notice') readNotices();
   render();
 }
 

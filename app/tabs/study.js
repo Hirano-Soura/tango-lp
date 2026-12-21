@@ -2,7 +2,7 @@
 // 途中で中断し、続きから再開できる。スコア出題は回の区切りを持たず、1 問ごとに次の語を選ぶ(Docs/21_Quiz.md §8)。
 // 2 段階クイズは既存アプリと同じ: 第 1 段階で「わかる / わからない」を自己申告し、第 2 段階で 4 択 +
 // 「思い浮かべた訳が選択肢に無い」から選ぶ。判定と記録は core の stage1Record / stage2Judge(Docs/21_Quiz.md §6)。
-// 混合の単語帳(?lang=all。Docs/21_Quiz.md §9)では全言語の語から出し、語ごとの言語(見出し語の lang 属性・読み上げの声・言語の印)は ctx.langOf から引く。
+// 混合の単語帳(?lang=all。Docs/26_Languages.md §5)では全言語の語から出し、語ごとの言語(見出し語の lang 属性・読み上げの声・言語の印)は ctx.langOf から引く。
 // 復習ミックスは混合では選べない(回が言語ごとの追加日の束で、まぜると「1 回前の回」の意味が変わるため)。
 
 import { esc, actionOf } from '../dom.js';
@@ -111,6 +111,21 @@ function leftByLang(ctx, scheme) {
   return `(${parts.join('・')})`;
 }
 
+/**
+ * 語が少なくて 4 択を作れない単語帳の知らせに出す主語(「語」「英語の語」)。どの単語帳でも作れるなら空。
+ * 誤答は語と同じ言語から選ぶので、混合では言語ごとに見る(語の無い言語は出題しないので見ない)。
+ * @param {Ctx} ctx
+ * @param {boolean} choiceOk ページの単語帳の全体で 4 択を作れるか
+ */
+function cardOnly(ctx, choiceOk) {
+  if (!ctx.mixed) return choiceOk ? '' : '語';
+  const few = BOOK_LANGS.filter((l) => {
+    const m = quizModes(ctx.book.words.filter((w) => ctx.langOf(w) === l), { builtin: BUILTIN_VOCAB, useBuiltin: ctx.settings.useBuiltin });
+    return m.tier !== 'empty' && !m.choice;
+  });
+  return few.map((l) => `${esc(l.name)}の語`).join('と');
+}
+
 /** @param {Ctx} ctx */
 export function render(ctx) {
   st.source = sourceOf(ctx);
@@ -121,15 +136,15 @@ export function render(ctx) {
     bind(ctx);
     return;
   }
-  ctx.root.innerHTML = !st.quiz ? renderStart(ctx, modes.choice) : st.quiz.paused ? renderPaused(st.quiz) : renderQuiz(ctx);
+  ctx.root.innerHTML = !st.quiz ? renderStart(ctx, cardOnly(ctx, modes.choice)) : st.quiz.paused ? renderPaused(st.quiz) : renderQuiz(ctx);
   bind(ctx);
 }
 
 /**
  * @param {Ctx} ctx
- * @param {boolean} choiceOk
+ * @param {string} few 4 択を作れない単語帳の知らせの主語(cardOnly)
  */
-function renderStart(ctx, choiceOk) {
+function renderStart(ctx, few) {
   const sel = (/** @type {string} */ name, /** @type {string} */ label, /** @type {[string, string][]} */ opts, /** @type {string} */ cur, disabled = false) =>
     `<select name="${name}" aria-label="${label}"${disabled ? ' disabled' : ''}>${opts.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   const base = baseDate(sessionsOf(ctx.book), ctx.today);
@@ -139,7 +154,7 @@ function renderStart(ctx, choiceOk) {
     const sum = scoreSummary(ctx.book, SCORE_SCHEMES[source], Date.now(), st.kind);
     const about = `語ごとの覚え具合から、出す時期の来た語を 1 問ずつ出します。${SCORE_SCHEMES[source].desc}回の区切りは無く、いつやめても、次に開いたときは答えたばかりの語ではなく、出す時期の来た語から始まります。新しく足した語は、決まった割合で古い順に混ぜます。` +
       `<br>今日の残り <b>${sum.left}</b> 語${leftByLang(ctx, source)}(期限の来た語 ${sum.due} 語・まだ出していない語 ${sum.unseen} 語)。(語数は選べません)`;
-    return startPanel(ctx, sel, choiceOk, noCount, about);
+    return startPanel(ctx, sel, few, noCount, about);
   }
   const about = {
     mix: `復習ミックスは、${base === ctx.today || !base ? '今日' : `直近(${esc(base)})`}追加した語・1 回前・3 回前・よく間違える語・回答の少ない語の順に出します。`,
@@ -150,17 +165,17 @@ function renderStart(ctx, choiceOk) {
     oldest: '前に追加した語から出します。',
     lowAcc: '正答率の低い語から出します。まだ解いていない語は最後です。',
   }[/** @type {'mix' | StudyOrder} */ (source)];
-  return startPanel(ctx, sel, choiceOk, noCount, `${about}${source === 'mix' ? '(語数は選べません)' : ''}`);
+  return startPanel(ctx, sel, few, noCount, `${about}${source === 'mix' ? '(語数は選べません)' : ''}`);
 }
 
 /**
  * @param {Ctx} ctx
  * @param {(name: string, label: string, opts: [string, string][], cur: string, disabled?: boolean) => string} sel
- * @param {boolean} choiceOk
+ * @param {string} few 4 択を作れない単語帳の知らせの主語(cardOnly)
  * @param {boolean} noCount 語数を選ばせない(復習ミックスとスコア出題)
  * @param {string} about 説明文(HTML)
  */
-function startPanel(ctx, sel, choiceOk, noCount, about) {
+function startPanel(ctx, sel, few, noCount, about) {
   return `<section class="panel">
     <h2>学習</h2>
     <div class="toolrow">
@@ -171,7 +186,7 @@ function startPanel(ctx, sel, choiceOk, noCount, about) {
     </div>
     <p class="meta">${about}</p>
     ${ctx.mixed ? `<p class="meta">混合の単語帳: ${BOOK_LANGS.map((l) => esc(l.name)).join('・')}の単語帳の語をまとめて出します。答えた記録は、その語の言語の単語帳に残ります。復習ミックスは各言語の単語帳で選べます。</p>` : ''}
-    ${choiceOk ? '' : '<p class="stagebanner">語が 4 語未満で内蔵語彙を使わない設定なので、クイズはカードで出します(設定タブで変えられます)。</p>'}
+    ${few ? `<p class="stagebanner">${few}が 4 語未満で内蔵語彙を使わない設定なので、${ctx.mixed ? 'その言語の問題' : 'クイズ'}はカードで出します(設定タブで変えられます)。</p>` : ''}
     <div class="rowbtns"><button class="primary" data-action="start">始める</button></div>
   </section>`;
 }
@@ -274,20 +289,20 @@ function renderQuiz(ctx) {
     const back = [cur.ex, cur.exJa, cur.note].filter(Boolean).map(esc).join('<br>');
     // 前へ戻れるのはカード形式だけ(2 段階クイズで戻ると、答えた問題を解き直して記録が二重になる)
     const prev = st.format === 'card' ? '<button data-action="prev">← 前へ</button>' : '';
-    return head + `<div class="q card striped"${stripeStyle(cur, '90deg')} data-action="flip">${why}${stem}${formsHtml(cur)}<div class="pos">${posLine(cur)}</div>
+    return head + `<div class="q card striped"${stripeStyle(cur, '90deg')} data-action="flip">${why}${stem}${formsHtml(cur, lang)}<div class="pos">${posLine(cur)}</div>
       ${qz.reveal ? `<div class="back">${cur.ja ? jaHtml(cur.ja) : '(意味なし)'}</div><div class="ex">${back}</div>` : '<p class="meta">タップで意味を表示</p>'}
       ${qz.reveal && cur.ex ? `<div class="rowbtns">${sayButton(ctx, cur, 'ex', '例文を聞く')}</div>` : ''}</div><div class="rowbtns">${prev}<button class="primary" data-action="next">次へ →</button>${pause}</div>`;
   }
   const choice = /** @type {import('../../core/distractors.js').ChoiceOk} */ (qz.choice);
   if (qz.stage === 1) {
-    return head + `<div class="q striped"${stripeStyle(cur, '90deg')}>${stem}${formsHtml(cur)}<div class="pos">${posLine(cur)} ｜ 意味を思い出せますか</div>
+    return head + `<div class="q striped"${stripeStyle(cur, '90deg')}>${stem}${formsHtml(cur, lang)}<div class="pos">${posLine(cur)} ｜ 意味を思い出せますか</div>
       <div class="choices two"><button class="choice self yes" data-action="self" data-v="1">わかる</button>
       <button class="choice self no" data-action="self" data-v="0">わからない</button></div>
       <p class="stagenote">「わからない」は不正解として記録します。そのあとも選択肢と解説は表示されますが、そこで選んだものは記録に入りません。正直に押してください。</p>
       <div class="rowbtns">${pause}</div></div>`;
   }
   const answered = qz.picked !== null;
-  let h = head + `<div class="q striped"${stripeStyle(cur, '90deg')}>${stem}${formsHtml(cur)}<div class="pos">${posLine(cur)} ｜ 意味を選んでください</div>`;
+  let h = head + `<div class="q striped"${stripeStyle(cur, '90deg')}>${stem}${formsHtml(cur, lang)}<div class="pos">${posLine(cur)} ｜ 意味を選んでください</div>`;
   if (!qz.self) h += '<p class="stagebanner">「わからない」を選んだので、この問題は<b>不正解として記録済み</b>です。ここから先の回答は記録に入りません。</p>';
   h += '<div class="choices">';
   choice.options.forEach((o, i) => {
@@ -324,7 +339,7 @@ function sayButton(ctx, cur, what, label) {
   if (!speech.supported) return '';
   const lang = ctx.langOf(cur);
   const ok = speech.canSpeak(ctx.speechOf(cur), lang);
-  return `<button type="button" class="say" data-action="say" data-say="${what}"${ok ? '' : ` disabled title="この端末で使える${esc(lang.name)}の音声がありません(設定タブを見てください)"`}>${label}</button>`;
+  return `<button type="button" class="say" data-action="say" data-say="${what}"${ok ? '' : ` disabled title="この端末で使える${esc(lang.name)}の音声がありません(${ctx.mixed ? `${esc(lang.name)}の単語帳の` : ''}設定タブを見てください)"`}>${label}</button>`;
 }
 
 /**

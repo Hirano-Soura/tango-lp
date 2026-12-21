@@ -59,7 +59,7 @@ const TOP_KEYS = ['format', 'lang', 'exportedAt', 'words', 'added', 'records', '
  * @returns {Record<string, unknown>}
  */
 export function toBackup(book, exportedAt, lang = DEFAULT_LANG) {
-  // 混合の単語帳(?lang=all)の形は保存しない。語の鍵に言語が付いているので、保存すると元の言語の単語帳と鍵が食い違う(Docs/22_Storage.md §7)
+  // 混合の単語帳(?lang=all)の形は保存しない。語の鍵に言語が付いているので、保存すると元の言語の単語帳と鍵が食い違う(Docs/22_Storage.md §4)
   if (book.words.some((w) => nsOf(w) !== undefined)) throw new Error('混合の単語帳の形は保存できません(各言語の単語帳に書きます)');
   const keys = new Set(book.words.map(keyOf));
   /** @type {Record<string, string>} */

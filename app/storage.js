@@ -12,9 +12,9 @@ import { LANG } from './lang.js';
 
 /**
  * データベース名。新LP版(tango-lp)は授業版(tango-drill)と同じ hirano-soura.github.io に置くため、名前を変えて単語帳を分ける
- * (IndexedDB はオリジンで分かれ、パスでは分かれない。Docs/22_Storage.md §1・UPSTREAM.md)。
+ * (IndexedDB はオリジンで分かれ、パスでは分かれない。Docs/22_Storage.md §4・UPSTREAM.md)。
  * 授業版の名前 UPSTREAM_DB_NAME へ戻すと、同じブラウザで授業版と同じ単語帳を読み書きする(tests/app/storage.test.js が落とす)。
- * 名前の正は言語の設定(core/lang.js の dbName)。画面の言語(app/lang.js。第3段では英語だけ)の名前を使う。言語ごとに開き分けるのは第4b段。
+ * 名前の正は言語の設定(core/lang.js の dbName)。既定は画面の言語(app/lang.js の LANG)の名前で、混合のページは言語ごとの保存層を openStorage の lang で開き分ける。
  */
 export const DB_NAME = LANG.dbName;
 /** 授業版のデータベース名(検査で「戻っていない」ことを確かめるためだけに使う) */
@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
  * @property {(today: string) => Promise<Loaded>} load 何も保存されていなければ空の単語帳を返す
  * @property {(book: Book) => Promise<void>} save
  * @property {(today: string, fn: (book: Book) => Book) => Promise<Book>} update 保存してある単語帳を読み、fn で変えた単語帳を書く。
- *   読むと書くを 1 つのトランザクションで行う(別のタブ・混合のページが同じ単語帳に書いた分を上書きしない。Docs/22_Storage.md §7)。書いた単語帳を返す
+ *   読むと書くを 1 つのトランザクションで行う(別のタブ・混合のページが同じ単語帳に書いた分を上書きしない。Docs/22_Storage.md §4)。書いた単語帳を返す
  * @property {(book: Book) => Promise<void>} restore 今の単語帳を退避してから、渡した単語帳で置き換える(C1)
  * @property {() => Promise<boolean>} canUndo 復元の直前の単語帳が退避してあるか
  * @property {() => Promise<void>} undoRestore 退避した単語帳に戻し、退避を消す。復元のあとの変更は消える

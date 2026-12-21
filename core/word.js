@@ -145,10 +145,20 @@ export function nsOf(w) {
  * @returns {string}
  */
 export function keyOf(w) {
-  const k = w.en + '|' + normPos(w);
-  const base = w.gender ? k + '|' + w.gender : k;
+  const base = baseKeyOf(w);
   const ns = nsOf(w);
   return ns === undefined ? base : ns + ':' + base;
+}
+
+/**
+ * 言語の印を付けない鍵(その言語の単語帳での鍵)。印の無い語では keyOf と同じ。
+ * 印の付いた語と、印を持たない内蔵語彙を比べるときに使う。
+ * @param {Pick<Word, 'en' | 'pos' | 'gender'>} w
+ * @returns {string}
+ */
+export function baseKeyOf(w) {
+  const k = w.en + '|' + normPos(w);
+  return w.gender ? k + '|' + w.gender : k;
 }
 
 /**
