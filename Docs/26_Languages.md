@@ -103,7 +103,7 @@
 | --- | --- | --- |
 | 混合の形 | 各言語の単語帳を読み、語の写しに言語の印(`NS`。値は言語の ID)を付けてまとめる。記録・印(`starred`)の鍵の頭に `<言語の ID>:` を付ける | `core/multiBook.js` の `mergeBooks` |
 | 語の鍵 | 印のある語の鍵は `de:Hund\|名\|m` の形(`keyOf`)。印の無い語は今までどおり。同じ綴りでも言語が違えば別の語(INV-4 を言語ごとに保つ) | `core/word.js` の `NS`・`nsOf`・`keyOf` |
-| 書き戻し | 1 語の記録・印を変えるときは、混合の鍵から元の言語と元の鍵を引き(`origin`)、その言語の単語帳を 1 つの書き込みの中で読み直して書く。書いたあと混合の形を作り直す | `app/main.js` の `updateOne`・`app/storage.js` の `update` |
+| 書き戻し | 各言語のページと同じく、保存してある単語帳を読み直してから書く([22_Storage.md](22_Storage.md) §4)。1 語の記録・印を変えるときは、混合の鍵から元の言語と元の鍵を引き(`origin`)、その言語の単語帳を 1 つの書き込みの中で読み直して書く。書いたあと混合の形を作り直す | `app/main.js` の `updateOne`・`app/storage.js` の `update` |
 | 保存の関門 | 印のある語を含む単語帳は保存できない(`toBackup` が止める)。混合のページでは、語の追加・編集・削除・取り込み・復元をしない | `core/backup.js`・`app/main.js` |
 | 回答ログ | 混合のページで答えた回答に `from: "all"` を付ける(本人の決定。[21_Quiz.md](21_Quiz.md) §6) | `core/review.js` の `recordAnswer` |
 | 誤答 | 正解の語と同じ言語の語からだけ選ぶ(内蔵語彙は今までどおり) | `core/distractors.js` の `buildChoices` |

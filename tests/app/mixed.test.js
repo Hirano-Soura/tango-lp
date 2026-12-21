@@ -98,6 +98,8 @@ test('update: 渡した関数が投げたら何も書かず、その誤りを返
   assert.equal(called, false);
   assert.deepEqual((await s.load(TODAY)).book.words, sample().words);
   de.close();
+  // null を返したら何も書かず、読んだ単語帳を返す
+  assert.deepEqual((await s.update(TODAY, () => null)).words, sample().words);
   // 何も保存していなければ空の単語帳を渡す
   const empty = await openStorage(new IDBFactory(), { now: () => NOW });
   const r = await empty.update(TODAY, (book) => ({ ...book, starred: ['x'] }));

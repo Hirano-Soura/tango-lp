@@ -79,9 +79,11 @@ export function render(ctx) {
   ctx.root.onclick = async (e) => {
     const act = actionOf(e)?.dataset.action;
     if (act === 'export') {
-      const c = countBook(ctx.book);
+      // 別のタブで付いた記録も書き出す(画面の単語帳は、開いたときのままかもしれない)
+      const book = await ctx.reload();
+      const c = countBook(book);
       // 英語(既定)以外は、ファイル名に言語を入れる(どの単語帳のバックアップか見分けられるように)
-      download(`tango-drill_backup_${IS_DEFAULT ? '' : LANG.id + '_'}${ctx.today}.json`, backupText(ctx.book, new Date().toISOString(), LANG), 'application/json');
+      download(`tango-drill_backup_${IS_DEFAULT ? '' : LANG.id + '_'}${ctx.today}.json`, backupText(book, new Date().toISOString(), LANG), 'application/json');
       message = `書き出しました(語数 ${c.words}・記録件数 ${c.answers}・印 ${c.starred})`;
       isError = false;
       ctx.rerender();

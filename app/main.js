@@ -1,7 +1,7 @@
 // 画面の入口: 保存層を開き、7 つのタブを切り替える。単語帳を変える操作は commit を通す
 // (バックアップからの復元とその取り消しだけは restore / undoRestore を通す)。
 // 「元に戻す」は直前の追加・編集・削除・取り込みの確定だけを 1 段取り消す(次に単語帳を変えると消える)。
-// 回答と印は answer / toggleStar を通し、保存してある単語帳を読んでから 1 件足して書く(Docs/22_Storage.md §4)。
+// 回答と印は answer / toggleStar を通す。どの操作も、保存してある単語帳を読み直してから変更を当てて書く(Docs/22_Storage.md §4)。
 // 混合の単語帳(?lang=all。Docs/26_Languages.md §5)は、画面で開ける言語の単語帳をすべて開き、まとめた読み取り用の形を見せる。
 // 混合では回答と印を元の言語の単語帳に書き、まとめ直す。混合の形は保存しない。
 
@@ -17,7 +17,7 @@ import * as qa from './tabs/qa.js';
 import * as notice from './tabs/notice.js';
 import { NOTICES as ALL_NOTICES, noticesForLangs, unreadImportant, unreadIds } from '../core/notices.js';
 import { recordAnswer } from '../core/review.js';
-import { toggleStar } from '../core/book.js';
+import { toggleStar, undoChange } from '../core/book.js';
 import { keyOf, nsOf } from '../core/word.js';
 import { mergeBooks } from '../core/multiBook.js';
 import { LANG, IS_DEFAULT, IS_MIXED, BOOK_LANGS, MIXED_DB_NAME, PAGE, PAGES, START_TAB, pageHref, langOf } from './lang.js';
@@ -89,7 +89,7 @@ async function main() {
     book: loaded.book,
     settings: await storage.loadSettings(),
     /** @type {TabId} */ tab: START_TAB ?? (loaded.book.words.length ? 'study' : 'add'),
-    /** @type {{ label: string, book: Book } | null} */ undo: null,
+    /** @type {{ label: string, before: Book, after: Book } | null} */ undo: null,
     /** @type {string} */ note: loaded.warnings.length ? '保存してある単語帳を読むときの注意: ' + loaded.warnings.join(' / ') : '',
     restoreUndo: IS_MIXED ? false : await storage.canUndo(),
   };
@@ -123,14 +123,25 @@ async function main() {
     get book() { return app.book; },
     get settings() { return app.settings; },
     get today() { return today(); },
-    async commit(next, undoLabel) {
+    async commit(op) {
       if (mixed) return noMixed();
-      const prev = app.book;
-      await storage.save(next);
-      app.book = next;
-      app.undo = undoLabel ? { label: undoLabel, book: prev } : null;
-      app.note = '';
+      /** @type {typeof app.undo} */
+      let undo = null;
+      app.book = await storage.update(today(), (before) => {
+        const c = op(before);
+        if (!c) return null;
+        undo = { label: c.undoLabel, before, after: c.book };
+        return c.book;
+      });
+      if (undo) {
+        app.undo = undo;
+        app.note = '';
+      }
       render();
+    },
+    async reload() {
+      if (!mixed) app.book = (await storage.load(today())).book;
+      return app.book;
     },
     async setSettings(next) {
       // 保存を待つ前に今の設定にする。待ってからだと、続けて変えた操作(音声を選んだ直後に速さを選ぶ等)が
@@ -246,11 +257,15 @@ async function main() {
   toast.onclick = async (e) => {
     const act = actionOf(e)?.dataset.action;
     if (act === 'undo' && app.undo) {
-      const back = app.undo.book;
-      await storage.save(back);
-      app.book = back;
+      const { before, after } = app.undo;
+      let done = false;
+      app.book = await storage.update(today(), (cur) => {
+        const back = undoChange(cur, before, after);
+        done = back !== null;
+        return back;
+      });
       app.undo = null;
-      app.note = '元に戻しました';
+      app.note = done ? '元に戻しました' : '別のタブで単語帳が変わったため、元に戻せませんでした(単語帳は変えていません)';
       render();
     } else if (act === 'dismiss') {
       app.note = '';

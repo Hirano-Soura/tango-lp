@@ -115,16 +115,18 @@ function bind(ctx) {
     const key = editing;
     form.onsubmit = async (e) => {
       e.preventDefault();
-      const r = editWord(ctx.book, key, readWordFields(form), LANG);
-      if (!r.ok) {
-        editError = r.error;
-        ctx.rerender();
-        return;
-      }
-      editing = null;
-      editError = '';
-      const en = r.book.words.find((w) => keyOf(w) === r.key)?.en;
-      await ctx.commit(r.book, `「${en}」を保存しました` + (r.warnings.length ? '(' + r.warnings.join(' / ') + ')' : ''));
+      const input = readWordFields(form);
+      await ctx.commit((book) => {
+        const r = editWord(book, key, input, LANG);
+        if (!r.ok) {
+          editError = r.error;
+          return null;
+        }
+        editing = null;
+        editError = '';
+        const en = r.book.words.find((w) => keyOf(w) === r.key)?.en;
+        return { book: r.book, undoLabel: `「${en}」を保存しました` + (r.warnings.length ? '(' + r.warnings.join(' / ') + ')' : '') };
+      });
     };
     form.querySelector('input[name="en"]')?.scrollIntoView({ block: 'center' });
   }
@@ -147,7 +149,7 @@ function bind(ctx) {
     } else if (act === 'delete' && key && !ctx.mixed) {
       const en = ctx.book.words.find((w) => keyOf(w) === key)?.en ?? key;
       if (editing === key) editing = null;
-      await ctx.commit(deleteWord(ctx.book, key), `「${en}」を削除しました`);
+      await ctx.commit((book) => ({ book: deleteWord(book, key), undoLabel: `「${en}」を削除しました` }));
     }
   };
 }

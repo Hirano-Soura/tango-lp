@@ -119,17 +119,18 @@ function bindAdd(ctx) {
   const form = /** @type {HTMLFormElement} */ (ctx.root.querySelector('#add-form'));
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const r = addOneWord(ctx.book, readWordFields(form), ctx.today, LANG);
-    if (!r.ok) {
-      message = r.error;
-      isError = true;
-      ctx.rerender();
-      return;
-    }
-    message = `「${r.key.split('|')[0]}」を追加しました(単語帳の語数: ${r.book.words.length})` +
-      (r.warnings.length ? '。' + r.warnings.join(' / ') : '');
-    isError = false;
-    await ctx.commit(r.book, `「${r.key.split('|')[0]}」を追加しました`);
+    const input = readWordFields(form);
+    await ctx.commit((book) => {
+      const r = addOneWord(book, input, ctx.today, LANG);
+      isError = !r.ok;
+      if (!r.ok) {
+        message = r.error;
+        return null;
+      }
+      const undoLabel = `「${r.key.split('|')[0]}」を追加しました`;
+      message = `${undoLabel}(単語帳の語数: ${r.book.words.length})` + (r.warnings.length ? '。' + r.warnings.join(' / ') : '');
+      return { book: r.book, undoLabel };
+    });
   };
 }
 
@@ -205,27 +206,28 @@ function bindImport(ctx) {
       importIsError = false;
       ctx.rerender();
     } else if (act === 'confirm' && plan) {
-      let r;
-      try {
-        r = importIntoBook(ctx.book, confirmPlan(plan, choices), ctx.today);
-      } catch (err) {
-        importMsg = err instanceof Error ? err.message : String(err);
-        importIsError = true;
-        ctx.rerender();
-        return;
-      }
-      plan = null;
-      choices = {};
-      importIsError = false;
-      if (!r.added && !r.updated) {
-        importMsg = '取り込む語がありませんでした(単語帳は変えていません)';
-        ctx.rerender();
-        return;
-      }
-      pasted = '';
-      const done = `取り込みました(追加 ${r.added} 語・更新 ${r.updated} 語)`;
-      importMsg = done + `。単語帳の語数: ${r.book.words.length}`;
-      await ctx.commit(r.book, done);
+      const p = plan;
+      await ctx.commit((book) => {
+        let r;
+        try {
+          r = importIntoBook(book, confirmPlan(p, choices), ctx.today);
+        } catch (err) {
+          importMsg = err instanceof Error ? err.message : String(err);
+          importIsError = true;
+          return null;
+        }
+        plan = null;
+        choices = {};
+        importIsError = false;
+        if (!r.added && !r.updated) {
+          importMsg = '取り込む語がありませんでした(単語帳は変えていません)';
+          return null;
+        }
+        pasted = '';
+        const undoLabel = `取り込みました(追加 ${r.added} 語・更新 ${r.updated} 語)`;
+        importMsg = undoLabel + `。単語帳の語数: ${r.book.words.length}`;
+        return { book: r.book, undoLabel };
+      });
     }
   };
 }

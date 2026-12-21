@@ -3,7 +3,7 @@
 // applyImport だけで、applyImport は confirmPlan を通った確認表しか受け付けない。
 // 規則は Docs/20_ImportFormat.md §4。
 
-import { keyOf, normPos, JA_SEP } from './word.js';
+import { canonical, keyOf, normPos, JA_SEP } from './word.js';
 import { ALL_LANG_FIELDS } from './lang.js';
 
 /** @typedef {import('./word.js').Word} Word */
@@ -448,12 +448,12 @@ function withOptions(word, opts) {
 }
 
 /**
- * 単語帳の指紋(FNV-1a 32bit)。確認表を作ったときと保存するときで単語帳が同じかを見る。
+ * 単語帳の指紋(FNV-1a 32bit)。確認表を作ったときと保存するときで単語帳が同じかを見る(項目の並びの違いは見ない)。
  * @param {Word[]} words
  * @returns {string}
  */
 function fingerprint(words) {
-  const s = JSON.stringify(words);
+  const s = canonical(words);
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);

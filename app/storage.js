@@ -62,8 +62,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
 /**
  * @typedef {object} Storage
  * @property {(today: string) => Promise<Loaded>} load 何も保存されていなければ空の単語帳を返す
- * @property {(book: Book) => Promise<void>} save
- * @property {(today: string, fn: (book: Book) => Book) => Promise<Book>} update 保存してある単語帳を読み、fn で変えた単語帳を書く。
+ * @property {(book: Book) => Promise<void>} save 渡した単語帳で全体を上書きする。画面の操作には使わない(別のタブが書いた分を消す。update を使う)
+ * @property {(today: string, fn: (book: Book) => Book | null) => Promise<Book>} update 保存してある単語帳を読み、fn で変えた単語帳を書く。
+ *   fn が null を返したら何も書かず、読んだ単語帳を返す。
  *   読むと書くを 1 つのトランザクションで行う(別のタブ・混合のページが同じ単語帳に書いた分を上書きしない。Docs/22_Storage.md §4)。書いた単語帳を返す
  * @property {(book: Book) => Promise<void>} restore 今の単語帳を退避してから、渡した単語帳で置き換える(C1)
  * @property {() => Promise<boolean>} canUndo 復元の直前の単語帳が退避してあるか
@@ -115,8 +116,9 @@ export async function openStorage(factory, opts = {}) {
                 if (r.fatal !== undefined || !r.book) throw new Error('保存してある単語帳が読めません: ' + r.fatal);
                 cur = r.book;
               }
-              next = fn(cur);
-              s.put(toBackup(next, now(), lang), BOOK);
+              const changed = fn(cur);
+              next = changed ?? cur;
+              if (changed) s.put(toBackup(changed, now(), lang), BOOK);
             } catch (e) {
               // 読めない・変えられないときは何も書かない(読めない中身を空の単語帳で上書きしない)
               fail = e;

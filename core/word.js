@@ -151,6 +151,18 @@ export function keyOf(w) {
 }
 
 /**
+ * 中身が同じかを比べるための文字列。項目の並びと、値の無い項目(undefined)の有無に依らない
+ * (保存してある単語帳を読み直すと、画面が持つものと中身は同じでも項目の並びが変わりうる)。配列の並びは見る。
+ * @param {unknown} v
+ * @returns {string}
+ */
+export function canonical(v) {
+  return JSON.stringify(v, (_, x) => (typeof x === 'object' && x !== null && !Array.isArray(x)
+    ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : x)) ?? 'undefined';
+}
+
+/**
  * 言語の印を付けない鍵(その言語の単語帳での鍵)。印の無い語では keyOf と同じ。
  * 印の付いた語と、印を持たない内蔵語彙を比べるときに使う。
  * @param {Pick<Word, 'en' | 'pos' | 'gender'>} w

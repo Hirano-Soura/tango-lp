@@ -1,7 +1,7 @@
 // 単語帳の全体(語・追加日・記録・印)と、それに対する純粋な操作。ブラウザの API に触れない(INV-6)。
 // 保存層(app/storage.js)とバックアップ(core/backup.js)はこの形を読み書きする。規則は Docs/22_Storage.md。
 
-import { keyOf } from './word.js';
+import { keyOf, canonical } from './word.js';
 import { emptyRecords } from './review.js';
 import { applyImport, planImport, confirmPlan } from './importPlan.js';
 import { parseImport, readItem, CURRENT_JSON_FORMAT } from './importFormat.js';
@@ -219,6 +219,54 @@ export function deleteWord(book, key) {
 export function toggleStar(book, key) {
   const starred = book.starred.includes(key) ? book.starred.filter((k) => k !== key) : [...book.starred, key];
   return { ...book, starred };
+}
+
+/**
+ * 直前の変更(before → after)だけを取り消した単語帳を返す(画面の「元に戻す」)。その変更が触っていない鍵の追加日・記録・印は、今の値を残す
+ * (別のタブで付いた記録を消さないため)。その変更が触ったところが、あとから別に変わっていたら取り消さずに null を返す。
+ * 語(words)は並びも含めて 1 つのまとまりとして見る。正誤・自己申告・最後の回答日時・回答ログは鍵ごとに 1 組で見る(moveKeys と同じ)。
+ * @param {Book} cur 今の単語帳
+ * @param {Book} before 変更の直前の単語帳
+ * @param {Book} after 変更の直後の単語帳
+ * @returns {Book | null}
+ */
+export function undoChange(cur, before, after) {
+  if (canonical(cur.words) !== canonical(after.words)) return null;
+  const added = undoKeys([cur.added], [before.added], [after.added]);
+  const maps = (/** @type {Book} */ b) => [b.records.hist, b.records.self, b.records.last ?? {}, b.records.log ?? {}];
+  const rec = undoKeys(maps(cur), maps(before), maps(after));
+  const star = undoKeys([flags(cur.starred)], [flags(before.starred)], [flags(after.starred)]);
+  if (!added || !rec || !star) return null;
+  return {
+    words: before.words,
+    added: /** @type {Book['added']} */ (added[0]),
+    records: /** @type {Records} */ ({ hist: rec[0], self: rec[1], last: rec[2], log: rec[3] }),
+    starred: Object.keys(star[0]),
+  };
+}
+
+/** @param {readonly string[]} keys @returns {Record<string, unknown>} */
+const flags = (keys) => Object.fromEntries(keys.map((k) => [k, true]));
+
+/**
+ * 鍵で引く表の組について、before → after で変わった鍵だけを before の値に戻す。その鍵の今の値が after と違えば null。
+ * @param {Record<string, unknown>[]} cur
+ * @param {Record<string, unknown>[]} before
+ * @param {Record<string, unknown>[]} after
+ * @returns {Record<string, unknown>[] | null}
+ */
+function undoKeys(cur, before, after) {
+  const out = cur.map((m) => ({ ...m }));
+  const at = (/** @type {Record<string, unknown>[]} */ ms, /** @type {string} */ k) => canonical(ms.map((m) => m[k] ?? null));
+  for (const k of new Set([...before, ...after].flatMap(Object.keys))) {
+    if (at(before, k) === at(after, k)) continue;
+    if (at(cur, k) !== at(after, k)) return null;
+    before.forEach((m, i) => {
+      if (m[k] === undefined) delete out[i][k];
+      else out[i][k] = m[k];
+    });
+  }
+  return out;
 }
 
 /**
