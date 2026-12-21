@@ -22,7 +22,16 @@
  * @property {() => Promise<void>} undoRestore 退避した単語帳に戻す。復元のあとの変更は消える
  * @property {(tab: TabId) => void} go
  * @property {() => void} rerender
+ * @property {boolean} mixed 混合の単語帳のページ(?lang=all)か。混合では book は各言語の単語帳をまとめた読み取り用の形で、commit・restore は使えない
+ * @property {(w: Word) => Readonly<LangSpec>} langOf 語の言語(1 つの言語の単語帳ではその言語。混合では語の言語の印から引く)
+ * @property {(w: Word, ok: boolean, self: boolean, at: string, meta: { scheme: string, P: number | string | null }) => Promise<void>} answer
+ *   1 回の回答を、語の元の言語の単語帳に記録する(読んでから 1 件足して書く。Docs/22_Storage.md §7)。混合では回答ログに from: "all" を付ける
+ * @property {(key: string) => Promise<void>} toggleStar 語の印を付け外す(answer と同じく元の言語の単語帳に書く)
+ * @property {(w: Word) => Settings} speechOf 語を読み上げるときの設定(混合では、語の言語の単語帳で選んだ声にする)
  */
+
+/** @typedef {import('../core/word.js').Word} Word */
+/** @typedef {import('../core/lang.js').LangSpec} LangSpec */
 
 /**
  * HTML に埋め込む文字列のエスケープ。利用者の入力は必ずこれを通してから innerHTML に入れる。

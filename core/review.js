@@ -445,15 +445,18 @@ const round3 = (x) => (x == null ? '' : Math.round(x * 1000) / 1000);
 
 /**
  * 正誤の CSV(改行は CRLF)。Excel 向けの BOM は付けない(ファイルに書き出す画面側で付ける)。
+ * 混合の単語帳(?lang=all)の記録は、先頭に言語の列(lang。言語の名前)を足す。langOf を渡さなければ今までと同じ列。
  * @param {readonly Stat[]} stats
  * @param {Map<string, string>} [dates] firstDates の結果
+ * @param {(s: Stat) => string} [langOf] 語の言語の名前(混合の単語帳だけ渡す)
  * @returns {string}
  */
-export function statsCsv(stats, dates = new Map()) {
-  const lines = [CSV_COLUMNS.join(',')];
+export function statsCsv(stats, dates = new Map(), langOf) {
+  const lines = [(langOf ? ['lang', ...CSV_COLUMNS] : CSV_COLUMNS).join(',')];
   for (const x of stats) {
     const w = x.w;
     lines.push([
+      ...(langOf ? [langOf(x)] : []),
       w.en, w.pos || '', w.trans || '', w.ja || '', w.kind || '', x.key, dates.get(x.key) || '',
       x.n, x.correct, x.wrong, round3(x.acc),
       x.mis, x.said, round3(x.misRate), x.unknown,

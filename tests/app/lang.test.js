@@ -60,3 +60,38 @@ test('app/ のコードに言語の決め打ちが無い(言語は app/lang.js �
   });
   assert.deepEqual(found, []);
 });
+
+// 混合の単語帳(?lang=all)では、1 つのページに複数の言語の語が並ぶ。語を見せるタブ(学習・単語帳・記録)は、
+// 見出し語・例文の lang 属性と言語の名前をページの言語(LANG)から引かず、語の言語(ctx.langOf(w))から引く(Docs/26_Languages.md §5)。
+/** 語を見せるタブ */
+const WORD_TABS = ['app/tabs/study.js', 'app/tabs/list.js', 'app/tabs/stats.js'];
+
+/**
+ * 語の言語の代わりにページの言語を使っている箇所(注釈の行は見ない)。
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function pageLangForWord(text) {
+  /** @type {string[]} */
+  const found = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim();
+    if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+    if (/\bLANG\.(htmlLang|name|short|speech)\b/.test(t)) found.push(`${i + 1}: ${t}`);
+  });
+  return found;
+}
+
+test('陽性対照: 語を見せる所でページの言語を引く文は見つかり、語の言語を引く文と注釈は見つからない', () => {
+  assert.equal(pageLangForWord('const a = `<span lang="${LANG.htmlLang}">`;\nconst b = LANG.name;').length, 2);
+  assert.deepEqual(pageLangForWord('const l = ctx.langOf(w);\nconst a = `<span lang="${l.htmlLang}">`;\n// LANG.htmlLang は注釈なら書いてよい'), []);
+});
+
+test('語を見せるタブ(学習・単語帳・記録)は、語の言語を ctx.langOf から引く', () => {
+  const found = WORD_TABS.flatMap((rel) => {
+    const text = readFileSync(join(root, rel), 'utf8');
+    assert.match(text, /ctx\.langOf\(/, `${rel} が ctx.langOf を使っていない`);
+    return pageLangForWord(text).map((m) => `${rel}:${m}`);
+  });
+  assert.deepEqual(found, []);
+});

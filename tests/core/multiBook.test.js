@@ -202,3 +202,16 @@ test('回答ログ: from が文字列でないログは読めないログとし�
   assert.equal(r.book?.records.log?.['a|名'], undefined);
   assert.equal(r.warnings.length, 1);
 });
+
+// --- 記録の CSV -----------------------------------------------------------------------------------
+
+test('記録の CSV: 混合の単語帳では先頭に言語の列を足す。渡さなければ今までと同じ列', async () => {
+  const { allStats, statsCsv, CSV_COLUMNS } = await import('../../core/review.js');
+  const m = mergeBooks([{ lang: EN, book: bookOf([['a', '2026-12-01']]) }, { lang: DE, book: bookOf([['b', '2026-12-01']]) }]);
+  const stats = allStats(m.book.words, m.book.records);
+  const plain = statsCsv(stats).split('\r\n');
+  assert.equal(plain[0], CSV_COLUMNS.join(','));
+  const withLang = statsCsv(stats, new Map(), (s) => (nsOf(s.w) === 'de' ? DE.name : EN.name)).split('\r\n');
+  assert.equal(withLang[0], ['lang', ...CSV_COLUMNS].join(','));
+  assert.deepEqual(withLang.slice(1).map((l) => l.split(',')[0]), ['英語', 'ドイツ語']);
+});

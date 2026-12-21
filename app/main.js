@@ -1,6 +1,9 @@
 // 画面の入口: 保存層を開き、7 つのタブを切り替える。単語帳を変える操作は commit を通す
 // (バックアップからの復元とその取り消しだけは restore / undoRestore を通す)。
 // 「元に戻す」は直前の追加・編集・削除・取り込みの確定だけを 1 段取り消す(次に単語帳を変えると消える)。
+// 回答と印は answer / toggleStar を通し、保存してある単語帳を読んでから 1 件足して書く(Docs/22_Storage.md §7)。
+// 混合の単語帳(?lang=all。Docs/26_Languages.md §5)は、画面で開ける言語の単語帳をすべて開き、まとめた読み取り用の形を見せる。
+// 混合では回答と印を元の言語の単語帳に書き、まとめ直す。混合の形は保存しない。
 
 import { openStorage } from './storage.js';
 import { today, esc, actionOf } from './dom.js';
@@ -12,16 +15,23 @@ import * as stats from './tabs/stats.js';
 import * as settings from './tabs/settings.js';
 import * as qa from './tabs/qa.js';
 import * as notice from './tabs/notice.js';
-import { NOTICES as ALL_NOTICES, noticesFor, unreadImportant, unreadIds } from '../core/notices.js';
-import { LANG, IS_DEFAULT } from './lang.js';
+import { NOTICES as ALL_NOTICES, noticesForLangs, unreadImportant, unreadIds } from '../core/notices.js';
+import { recordAnswer } from '../core/review.js';
+import { toggleStar } from '../core/book.js';
+import { keyOf, nsOf } from '../core/word.js';
+import { mergeBooks } from '../core/multiBook.js';
+import { LANG, IS_DEFAULT, IS_MIXED, BOOK_LANGS, MIXED_DB_NAME, PAGE, PAGES, START_TAB, pageHref, langOf } from './lang.js';
 
-/** この単語帳の言語に出すお知らせ(自他のお知らせは英語だけ) */
-const NOTICES = noticesFor(ALL_NOTICES, LANG);
+/** このページに出すお知らせ(自他のお知らせは英語だけ)。混合のページは、まとめる言語のお知らせを合わせる */
+const NOTICES = noticesForLangs(ALL_NOTICES, BOOK_LANGS);
 
 /** @typedef {import('./dom.js').Ctx} Ctx */
 /** @typedef {import('./dom.js').TabId} TabId */
 /** @typedef {import('../core/book.js').Book} Book */
 /** @typedef {import('./storage.js').Settings} Settings */
+/** @typedef {import('./storage.js').Storage} Storage */
+/** @typedef {import('../core/word.js').Word} Word */
+/** @typedef {import('../core/multiBook.js').Merged} Merged */
 
 /** @type {[TabId, string, { render: (ctx: Ctx) => void }][]} */
 const TABS = [
@@ -37,24 +47,75 @@ const TABS = [
 const content = /** @type {HTMLElement} */ (document.getElementById('content'));
 const nav = /** @type {HTMLElement} */ (document.getElementById('tabs'));
 const toast = /** @type {HTMLElement} */ (document.getElementById('toast'));
+const langNav = /** @type {HTMLElement | null} */ (document.getElementById('langs'));
+
+/**
+ * 混合のページの単語帳。言語ごとの保存層と単語帳と、まとめた形。
+ * @typedef {object} MixedState
+ * @property {Storage[]} stores BOOK_LANGS と同じ並び
+ * @property {Book[]} books BOOK_LANGS と同じ並び
+ * @property {Record<string, string>} voices 言語の ID → その言語の単語帳で選んだ声(speechVoice)
+ * @property {Merged} merged
+ */
 
 async function main() {
-  // 英語(既定)以外の単語帳は、見出しとタブの名前に言語を出す(英語は授業版と同じ見た目)
+  // 英語(既定)以外の単語帳と混合のページは、見出しとタブの名前に言語を出す(英語は授業版と同じ見た目)
   if (!IS_DEFAULT) {
     const h1 = document.querySelector('header h1');
-    if (h1) h1.textContent = `${h1.textContent}(${LANG.name})`;
-    document.title = `${document.title}(${LANG.name})`;
+    if (h1) h1.textContent = `${h1.textContent}(${PAGE.name})`;
+    document.title = `${document.title}(${PAGE.name})`;
   }
-  const storage = await openStorage(indexedDB);
-  const loaded = await storage.load(today());
+  // 1 つの言語の単語帳では、その言語の保存層が単語帳と設定を持つ。混合では設定だけを混合のデータベースに置く
+  const storage = IS_MIXED ? await openStorage(indexedDB, { name: MIXED_DB_NAME }) : await openStorage(indexedDB);
+  /** @type {MixedState | null} */
+  let mixed = null;
+  /** @type {import('./storage.js').Loaded} */
+  let loaded;
+  if (IS_MIXED) {
+    const stores = await Promise.all(BOOK_LANGS.map((lang) => openStorage(indexedDB, { lang })));
+    const parts = await Promise.all(stores.map((s) => s.load(today())));
+    const sets = await Promise.all(stores.map((s) => s.loadSettings()));
+    const books = parts.map((p) => p.book);
+    mixed = {
+      stores, books,
+      voices: Object.fromEntries(BOOK_LANGS.map((l, i) => [l.id, sets[i].speechVoice])),
+      merged: mergeBooks(BOOK_LANGS.map((lang, i) => ({ lang, book: books[i] }))),
+    };
+    loaded = { book: mixed.merged.book, warnings: parts.flatMap((p, i) => p.warnings.map((w) => `${BOOK_LANGS[i].name}: ${w}`)) };
+  } else {
+    loaded = await storage.load(today());
+  }
   const app = {
     book: loaded.book,
     settings: await storage.loadSettings(),
-    /** @type {TabId} */ tab: loaded.book.words.length ? 'study' : 'add',
+    /** @type {TabId} */ tab: START_TAB ?? (loaded.book.words.length ? 'study' : 'add'),
     /** @type {{ label: string, book: Book } | null} */ undo: null,
     /** @type {string} */ note: loaded.warnings.length ? '保存してある単語帳を読むときの注意: ' + loaded.warnings.join(' / ') : '',
-    restoreUndo: await storage.canUndo(),
+    restoreUndo: IS_MIXED ? false : await storage.canUndo(),
   };
+
+  /**
+   * 語の元の単語帳に、読んでから 1 件の変更を書く(回答と印)。混合では、書いた言語の単語帳だけを入れ替えてまとめ直す。
+   * @param {string} key 今のページの形での語の鍵(混合なら言語付き)
+   * @param {(book: Book, key: string) => Book} fn 元の単語帳と、その単語帳での鍵を受け取る
+   */
+  async function updateOne(key, fn) {
+    if (!mixed) {
+      app.book = await storage.update(today(), (b) => fn(b, key));
+    } else {
+      const o = mixed.merged.origin.get(key);
+      if (!o) throw new Error('混合の単語帳に無い語です: ' + key);
+      const i = BOOK_LANGS.indexOf(o.lang);
+      mixed.books[i] = await mixed.stores[i].update(today(), (b) => fn(b, o.key));
+      mixed.merged = mergeBooks(BOOK_LANGS.map((lang, j) => ({ lang, book: /** @type {MixedState} */ (mixed).books[j] })));
+      app.book = mixed.merged.book;
+    }
+    app.undo = null;
+    app.note = '';
+  }
+
+  /** 混合の形は保存しない(core/backup.js の toBackup も止める)。混合のタブは answer・toggleStar を使う */
+  const noMixed = () => Promise.reject(new Error('混合の単語帳では、語の追加・編集・削除・バックアップは各言語の単語帳で行います'));
 
   /** @type {Ctx} */
   const ctx = {
@@ -63,6 +124,7 @@ async function main() {
     get settings() { return app.settings; },
     get today() { return today(); },
     async commit(next, undoLabel) {
+      if (mixed) return noMixed();
       const prev = app.book;
       await storage.save(next);
       app.book = next;
@@ -79,6 +141,7 @@ async function main() {
     },
     // 復元の「元に戻す」は 1 段の「元に戻す」とは別に、保存層に退避して次の復元まで残す(Docs/22_Storage.md §3)
     async restore(next) {
+      if (mixed) return noMixed();
       await storage.restore(next);
       app.book = next;
       app.undo = null;
@@ -88,6 +151,7 @@ async function main() {
     },
     get canUndoRestore() { return app.restoreUndo; },
     async undoRestore() {
+      if (mixed) return noMixed();
       await storage.undoRestore();
       // 退避はもう消えている。このあと読み直しに失敗しても、戻すボタンを出し続けない
       app.restoreUndo = false;
@@ -114,6 +178,18 @@ async function main() {
       render();
     },
     rerender: () => render(),
+    mixed: IS_MIXED,
+    langOf: (w) => (mixed ? langOf(nsOf(w)) ?? LANG : LANG),
+    async answer(w, ok, self, at, meta) {
+      const m = mixed ? { ...meta, from: PAGE.id } : meta;
+      await updateOne(keyOf(w), (b, k) => ({ ...b, records: recordAnswer(b.records, k, ok, self, at, m) }));
+      render();
+    },
+    async toggleStar(key) {
+      await updateOne(key, (b, k) => toggleStar(b, k));
+      render();
+    },
+    speechOf: (w) => (mixed ? { ...app.settings, speechVoice: mixed.voices[ctx.langOf(w).id] ?? '' } : app.settings),
   };
 
   /**
@@ -128,7 +204,16 @@ async function main() {
     storage.saveSettings(app.settings).catch(() => {});
   }
 
+  /** 言語の切り替えの行(混合・英語・ドイツ語 …)。押すと、今のタブのままそのページを開き直す(Docs/23_Screens.md §1) */
+  function renderLangs() {
+    if (!langNav) return;
+    langNav.innerHTML = PAGES.map((p) => p.id === PAGE.id
+      ? `<a href="${pageHref(p.id, app.tab)}" aria-current="page">${esc(p.name)}</a>`
+      : `<a href="${pageHref(p.id, app.tab)}">${esc(p.name)}</a>`).join('');
+  }
+
   function render() {
+    renderLangs();
     // 読んでいない重要なお知らせがあれば、通知タブのボタンの右上に赤い点を出す(名前は変えず、説明で知らせる)
     const unread = unreadImportant(NOTICES, app.settings.noticesSeen).length > 0;
     nav.innerHTML = TABS.map(([id, label]) => {

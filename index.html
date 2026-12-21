@@ -32,6 +32,14 @@
   nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:5px 14px;cursor:pointer;font-size:14px;font-family:inherit}
   nav button.active{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}
   nav button{position:relative}
+  /* 言語の切り替えの行(混合・英語・ドイツ語 …)。押すとそのページを開き直す(Docs/23_Screens.md §1) */
+  .headrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  #langs{margin-top:0;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  #langs a{padding:3px 12px;font-size:13px;color:var(--sub);text-decoration:none;background:var(--card);border-left:1px solid var(--line)}
+  #langs a:first-child{border-left:none}
+  #langs a[aria-current="page"]{background:var(--ink);color:var(--bg);font-weight:600}
+  /* 混合の単語帳で語に添える言語の短い印 */
+  .langmark{display:inline-block;font-size:12px;line-height:1.5;padding:0 6px;margin-right:6px;border:1px solid var(--line);border-radius:6px;color:var(--sub);vertical-align:middle}
   nav .dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:var(--ng);border:2px solid var(--card)}
   main{max-width:760px;margin:0 auto;padding:16px 16px 96px}
   h2{font-size:16px;margin:0 0 10px}
@@ -174,7 +182,7 @@
 </head>
 <body>
 <header>
-  <h1>単語ドリル</h1>
+  <div class="headrow"><h1>単語ドリル</h1><nav id="langs" aria-label="単語帳の言語"></nav></div>
   <nav id="tabs" role="tablist" aria-label="画面"></nav>
 </header>
 <main id="content"><p class="empty">読み込み中…</p></main>

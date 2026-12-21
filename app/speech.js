@@ -6,6 +6,7 @@ import { langVoices, pickVoice, remoteLangCount, normLang, rateOf } from '../cor
 import { LANG } from './lang.js';
 
 /** @typedef {import('./storage.js').Settings} Settings */
+/** @typedef {import('../core/lang.js').LangSpec} LangSpec */
 
 /** 音声合成の本体。Android の Firefox など、持たないブラウザでは null */
 const synth = typeof globalThis.speechSynthesis === 'object' && globalThis.speechSynthesis !== null
@@ -27,8 +28,9 @@ export const remoteCount = () => remoteLangCount(all(), LANG);
 /**
  * 今の設定で読める音声があるか。
  * @param {Settings} settings
+ * @param {Readonly<LangSpec>} [lang] 読む語の言語(既定: 単語帳の言語。混合の単語帳では語ごとに渡す)
  */
-export const canSpeak = (settings) => pickVoice(all(), settings.speechVoice, LANG) !== null;
+export const canSpeak = (settings, lang = LANG) => pickVoice(all(), settings.speechVoice, lang) !== null;
 
 /**
  * 音声の一覧が届いたら呼ぶ。
@@ -43,11 +45,12 @@ export function onVoicesChanged(cb) {
  * (言語だけを指定して読ませると、ブラウザがインターネット経由の音声を選ぶことがあるため。INV-1)。
  * @param {string} text
  * @param {Settings} settings
+ * @param {Readonly<LangSpec>} [lang] 読む語の言語(既定: 単語帳の言語。混合の単語帳では語ごとに渡す)
  * @returns {boolean}
  */
-export function speak(text, settings) {
+export function speak(text, settings, lang = LANG) {
   if (!synth || !text) return false;
-  const v = pickVoice(all(), settings.speechVoice, LANG);
+  const v = pickVoice(all(), settings.speechVoice, lang);
   if (!v) return false;
   const u = new SpeechSynthesisUtterance(text);
   u.voice = v;

@@ -1,6 +1,7 @@
 // 設定タブ: 端末ごとの設定と、バックアップの書き出し・読み込み(復元)。
 // 復元は確認表(INV-2)を通さず、件数を見せて確かめてから単語帳の全体を置き換える。次の復元まで元に戻せる。
 // 規則は Docs/22_Storage.md §3、画面の規則は Docs/23_Screens.md §3。
+// 混合の単語帳(?lang=all)の設定は混合のデータベースに置く。読み上げの声とバックアップは各言語の単語帳で扱い、ここにはそこへのリンクを出す。
 
 import { esc, actionOf, download } from '../dom.js';
 import { backupText, parseBackup } from '../../core/backup.js';
@@ -8,7 +9,7 @@ import { countBook } from '../../core/book.js';
 import { VERSION, isPreRelease } from '../../core/version.js';
 import { RATES, rateOf } from '../../core/speech.js';
 import * as speech from '../speech.js';
-import { LANG, IS_DEFAULT } from '../lang.js';
+import { LANG, IS_DEFAULT, BOOK_LANGS, pageHref } from '../lang.js';
 
 /** @typedef {import('../dom.js').Ctx} Ctx */
 /** @typedef {import('../../core/book.js').Book} Book */
@@ -28,8 +29,8 @@ export function render(ctx) {
     <p class="hint">単語帳の語が少ないうちは、誤答の選択肢を内蔵の語彙で補います。内蔵の語彙が問題に出ることはありません。
       切ると、語が 4 語未満のあいだはカードで出題します。</p>
   </section>
-  ${speechPanel(ctx)}
-  <section class="panel" id="backup-panel">
+  ${ctx.mixed ? mixedSpeechPanel(ctx) : speechPanel(ctx)}
+  ${ctx.mixed ? mixedBackupPanel() : `<section class="panel" id="backup-panel">
     <h2>バックアップ</h2>
     <p class="hint">単語帳と学習の記録を 1 つのファイルに書き出します。機種変更のときや別の端末へ移すときは、
       書き出したファイルを移した先で読み込みます。この画面の設定はファイルに入りません。</p>
@@ -43,7 +44,7 @@ export function render(ctx) {
       <div class="rowbtns left"><button type="button" data-action="undo-restore">読み込む前の単語帳に戻す</button></div>
       <p class="hint">直前に読み込んだバックアップを取り消します。読み込んだあとに足した語や記録は消えます。</p></div>` : ''}
     <p class="msg${isError ? ' err' : ''}" role="status" id="backup-msg">${esc(message)}</p>
-  </section>
+  </section>`}
   <section class="panel">
     <h2>データについて</h2>
     <p class="hint">単語帳と学習の記録は、この端末のブラウザの中にだけ保存され、外部には送信されません。
@@ -56,8 +57,8 @@ export function render(ctx) {
 
   bindSpeech(ctx);
 
-  const file = /** @type {HTMLInputElement} */ (ctx.root.querySelector('#backup-file'));
-  file.onchange = async () => {
+  const file = /** @type {HTMLInputElement | null} */ (ctx.root.querySelector('#backup-file'));
+  if (file) file.onchange = async () => {
     const f = file.files?.[0];
     if (!f) return;
     // 読むだけで、保存はしない。置き換えるのは確認のあと
@@ -100,6 +101,36 @@ export function render(ctx) {
       await run(ctx, () => ctx.undoRestore(), '読み込む前の単語帳に戻しました');
     }
   };
+}
+
+/**
+ * 混合の単語帳の読み上げの欄。自動で読むかと速さだけを持ち、声は語の言語の単語帳で選んだものを使う。
+ * @param {Ctx} ctx
+ * @returns {string}
+ */
+function mixedSpeechPanel(ctx) {
+  const head = '<section class="panel" id="speech-panel"><h2>読み上げ</h2>';
+  if (!speech.supported) {
+    return head + '<p class="hint" id="speech-note">このブラウザは読み上げに対応していません。別のブラウザ(Chrome・Edge・Safari など)で開くと使えます。</p></section>';
+  }
+  const s = ctx.settings;
+  const rateOpts = RATES.map(([r, label]) => `<option value="${r}"${r === rateOf(s.speechRate) ? ' selected' : ''}>${label}</option>`).join('');
+  return head + `<div class="check"><input type="checkbox" id="speechAuto"${s.speechAuto ? ' checked' : ''}>
+      <label for="speechAuto">問題を出したときに見出し語を自動で読み上げる</label></div>
+    <div class="wordform"><div class="f"><label for="speechRate">速さ</label><select id="speechRate">${rateOpts}</select></div></div>
+    <p class="hint" id="speech-note">声は、語の言語の単語帳の設定タブで選んだものを使います。
+      ${BOOK_LANGS.map((l) => `<a href="${pageHref(l.id, 'settings')}">${esc(l.name)}の声を選ぶ</a>`).join(' ・ ')}</p>
+  </section>`;
+}
+
+/** 混合の単語帳のバックアップの欄。バックアップは言語ごとのファイルなので、各言語の単語帳へ案内する */
+function mixedBackupPanel() {
+  return `<section class="panel" id="backup-panel">
+    <h2>バックアップ</h2>
+    <p class="hint">混合の単語帳は、各言語の単語帳をまとめて見せているだけで、自分の単語帳を持ちません。
+      混合で答えた記録も各言語の単語帳に入るので、書き出しと読み込みは各言語の単語帳で行います。</p>
+    <div class="rowbtns left">${BOOK_LANGS.map((l) => `<a class="linkbtn" href="${pageHref(l.id, 'settings')}">${esc(l.name)}の単語帳のバックアップ</a>`).join('')}</div>
+  </section>`;
 }
 
 /** 試し聞きの文 */
@@ -146,7 +177,7 @@ function bindSpeech(ctx) {
   if (auto) auto.onchange = () => ctx.setSettings({ ...ctx.settings, speechAuto: auto.checked });
   // 選んだら試しに読む(どんな声かをすぐ確かめられるように)
   if (voice) voice.onchange = () => ctx.setSettings({ ...ctx.settings, speechVoice: voice.value }).then(() => speech.speak(SAMPLE, ctx.settings));
-  if (rate) rate.onchange = () => ctx.setSettings({ ...ctx.settings, speechRate: Number(rate.value) }).then(() => speech.speak(SAMPLE, ctx.settings));
+  if (rate) rate.onchange = () => ctx.setSettings({ ...ctx.settings, speechRate: Number(rate.value) }).then(() => { if (!ctx.mixed) speech.speak(SAMPLE, ctx.settings); });
 }
 
 /**

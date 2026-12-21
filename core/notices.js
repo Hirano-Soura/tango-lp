@@ -16,6 +16,18 @@
 /** @type {readonly Readonly<Notice>[]} */
 export const NOTICES = Object.freeze([
   {
+    id: '2026-12-21-mixed-book',
+    date: '2026-12-21',
+    version: '0.32.0',
+    title: '英語とドイツ語の単語帳をまとめて学習できるようになりました',
+    important: false,
+    body: [
+      '見出しの右に「混合・英語・ドイツ語」の切り替えを置きました。「混合」を押すと、英語とドイツ語の単語帳の語をまぜて出題します。'
+        + '答えた結果は、それぞれの言語の単語帳に記録されます。問題カード・単語帳・記録には、語の言語を「英」「独」の印で出します。',
+      '混合の画面では語を足したり直したりできません。「追加」や「編集」から、その言語の単語帳へ移って行います。切り替えは今のタブのまま移ります。',
+    ],
+  },
+  {
     id: '2026-12-19-pos-color',
     date: '2026-12-19',
     version: '0.31.0',
@@ -98,6 +110,16 @@ export const NOTICES = Object.freeze([
  */
 export function noticesFor(notices, lang) {
   return notices.filter((n) => !n.requires || lang.fields.includes(n.requires));
+}
+
+/**
+ * 複数の言語の単語帳に出すお知らせ(混合の単語帳。どれかの言語に出すお知らせを、表の順のまま 1 つずつ)。
+ * @param {readonly Readonly<Notice>[]} notices
+ * @param {readonly Pick<import("./lang.js").LangSpec, "fields">[]} langs
+ * @returns {Readonly<Notice>[]}
+ */
+export function noticesForLangs(notices, langs) {
+  return notices.filter((n) => langs.some((l) => noticesFor([n], l).length > 0));
 }
 
 /**

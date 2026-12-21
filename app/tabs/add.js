@@ -1,6 +1,7 @@
 // 追加タブ: 1 語ずつ手で足す欄・AI への依頼文(app/aiView.js)・まとめて貼り付ける取り込み(確認表。INV-2)。
 // 取り込みは 貼り付け → 確認表を作る → 行ごとに選ぶ → 確定 の順でしか単語帳を変えない。
 // 確認表の規則は Docs/20_ImportFormat.md §4、画面の規則は Docs/23_Screens.md §3。
+// 混合の単語帳(?lang=all)では語を足さない(依頼文と取り込みの読み手が言語ごとに違うため)。代わりに、各言語の単語帳の追加タブを開くボタンを出す。
 
 import { esc, actionOf, splitTags, foldOpen, bindFolds } from '../dom.js';
 import { wordFields, readWordFields, posLine, formsHtml, jaHtml, headHtml, bindTyping } from '../wordForm.js';
@@ -8,7 +9,7 @@ import { addOneWord, importIntoBook } from '../../core/book.js';
 import { parseImport } from '../../core/importFormat.js';
 import { planImport, confirmPlan } from '../../core/importPlan.js';
 import { aiHtml, bindAi, handleAiClick } from '../aiView.js';
-import { LANG } from '../lang.js';
+import { LANG, BOOK_LANGS, pageHref } from '../lang.js';
 
 /** @typedef {import('../dom.js').Ctx} Ctx */
 /** @typedef {import('../../core/importPlan.js').Plan} Plan */
@@ -49,8 +50,22 @@ const FIELD_LABEL = /** @type {Record<string, string>} */ ({
   comp: '比較級', sup: '最上級', reading: '読み',
 });
 
+/**
+ * 混合の単語帳の追加タブ。各言語の単語帳の追加タブへ移るボタンだけを出す。
+ * @param {Ctx} ctx
+ */
+function renderMixed(ctx) {
+  ctx.root.innerHTML = `<section class="panel" id="add-mixed"><h2>単語を追加</h2>
+    <p class="hint">混合の単語帳には語を足せません。AI への依頼文と取り込みの読み方が言語ごとに違うので、語はそれぞれの言語の単語帳で足します。
+      足した語は、こちらの学習にもそのまま出ます。</p>
+    <div class="rowbtns left">${BOOK_LANGS.map((l) => `<a class="linkbtn primary" href="${pageHref(l.id, 'add')}">${esc(l.name)}の単語帳で追加</a>`).join('')}</div>
+  </section>`;
+  ctx.root.onclick = null;
+}
+
 /** @param {Ctx} ctx */
 export function render(ctx) {
+  if (ctx.mixed) return renderMixed(ctx);
   ctx.root.innerHTML = `
     ${foldOpen('add-panel')}
       <summary><h2>単語を追加</h2></summary>

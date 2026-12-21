@@ -2,12 +2,14 @@
 // 途中で中断し、続きから再開できる。スコア出題は回の区切りを持たず、1 問ごとに次の語を選ぶ(Docs/21_Quiz.md §8)。
 // 2 段階クイズは既存アプリと同じ: 第 1 段階で「わかる / わからない」を自己申告し、第 2 段階で 4 択 +
 // 「思い浮かべた訳が選択肢に無い」から選ぶ。判定と記録は core の stage1Record / stage2Judge(Docs/21_Quiz.md §6)。
+// 混合の単語帳(?lang=all。Docs/21_Quiz.md §9)では全言語の語から出し、語ごとの言語(見出し語の lang 属性・読み上げの声・言語の印)は ctx.langOf から引く。
+// 復習ミックスは混合では選べない(回が言語ごとの追加日の束で、まぜると「1 回前の回」の意味が変わるため)。
 
 import { esc, actionOf } from '../dom.js';
 import { posLine, formsHtml, jaHtml, headHtml, stripeStyle } from '../wordForm.js';
 import { keyOf, isPhrase, KIND_NAMES } from '../../core/word.js';
 import { sessionsOf } from '../../core/book.js';
-import { reviewMix, recordAnswer, baseDate, answerCount, missOften, stage1Record, stage2Judge, statOf } from '../../core/review.js';
+import { reviewMix, baseDate, answerCount, missOften, stage1Record, stage2Judge, statOf } from '../../core/review.js';
 import { studyOrder } from '../../core/studyOrder.js';
 import { SCORE_SCHEMES, DEFAULT_SCHEME, isScoreScheme, pickNext, scoreSummary, loggedP, lastAnsweredKey } from '../../core/scoreOrder.js';
 import { buildChoices, quizModes } from '../../core/distractors.js';
@@ -15,7 +17,7 @@ import { BUILTIN_VOCAB } from '../../core/builtinVocab.js';
 import { speechText } from '../../core/speech.js';
 import { headword } from '../../core/inflection.js';
 import * as speech from '../speech.js';
-import { LANG } from '../lang.js';
+import { BOOK_LANGS } from '../lang.js';
 
 /** @typedef {import('../dom.js').Ctx} Ctx */
 /** @typedef {import('../../core/word.js').Word} Word */
@@ -80,13 +82,33 @@ const REASON = {
 };
 
 /**
+ * このページで選べる出題する語。混合の単語帳では復習ミックスを除く。
+ * @param {Ctx} ctx
+ */
+const sourcesOf = (ctx) => (ctx.mixed ? SOURCES.filter(([v]) => v !== 'mix') : SOURCES);
+
+/**
  * 今の出題する語の選択。設定に残した選択が今の選択肢に無ければ既定(おすすめ = 案G)。
  * @param {Ctx} ctx
  * @returns {string}
  */
 function sourceOf(ctx) {
   const s = st.source ?? ctx.settings.studySource;
-  return SOURCES.some(([v]) => v === s) ? s : DEFAULT_SCHEME;
+  return sourcesOf(ctx).some(([v]) => v === s) ? s : DEFAULT_SCHEME;
+}
+
+/**
+ * 混合の単語帳で、今日の残りの言語ごとの内訳(「英語 12・ドイツ語 30」)。1 つの言語の単語帳では空。
+ * @param {Ctx} ctx
+ * @param {string} scheme
+ */
+function leftByLang(ctx, scheme) {
+  if (!ctx.mixed) return '';
+  const parts = BOOK_LANGS.map((l) => {
+    const words = ctx.book.words.filter((w) => ctx.langOf(w) === l);
+    return `${esc(l.name)} ${scoreSummary({ ...ctx.book, words }, SCORE_SCHEMES[scheme], Date.now(), st.kind).left}`;
+  });
+  return `(${parts.join('・')})`;
 }
 
 /** @param {Ctx} ctx */
@@ -116,7 +138,7 @@ function renderStart(ctx, choiceOk) {
   if (isScoreScheme(source)) {
     const sum = scoreSummary(ctx.book, SCORE_SCHEMES[source], Date.now(), st.kind);
     const about = `語ごとの覚え具合から、出す時期の来た語を 1 問ずつ出します。${SCORE_SCHEMES[source].desc}回の区切りは無く、いつやめても、次に開いたときは答えたばかりの語ではなく、出す時期の来た語から始まります。新しく足した語は、決まった割合で古い順に混ぜます。` +
-      `<br>今日の残り <b>${sum.left}</b> 語(期限の来た語 ${sum.due} 語・まだ出していない語 ${sum.unseen} 語)。(語数は選べません)`;
+      `<br>今日の残り <b>${sum.left}</b> 語${leftByLang(ctx, source)}(期限の来た語 ${sum.due} 語・まだ出していない語 ${sum.unseen} 語)。(語数は選べません)`;
     return startPanel(ctx, sel, choiceOk, noCount, about);
   }
   const about = {
@@ -142,12 +164,13 @@ function startPanel(ctx, sel, choiceOk, noCount, about) {
   return `<section class="panel">
     <h2>学習</h2>
     <div class="toolrow">
-      ${sel('source', '出題する語', SOURCES, /** @type {string} */ (st.source))}
+      ${sel('source', '出題する語', sourcesOf(ctx), /** @type {string} */ (st.source))}
       ${sel('count', '語数', COUNTS.map((c) => [c, c === 'all' ? 'すべて' : `${c} 語`]), st.count, noCount)}
       ${sel('format', '形式', [['choice', '2 段階クイズ'], ['card', 'カード']], st.format)}
       ${sel('kind', '種別', [['all', `${KIND_NAMES.word}と${KIND_NAMES.phrase}`], ['word', `${KIND_NAMES.word}だけ`], ['phrase', `${KIND_NAMES.phrase}だけ`]], st.kind)}
     </div>
     <p class="meta">${about}</p>
+    ${ctx.mixed ? `<p class="meta">混合の単語帳: ${BOOK_LANGS.map((l) => esc(l.name)).join('・')}の単語帳の語をまとめて出します。答えた記録は、その語の言語の単語帳に残ります。復習ミックスは各言語の単語帳で選べます。</p>` : ''}
     ${choiceOk ? '' : '<p class="stagebanner">語が 4 語未満で内蔵語彙を使わない設定なので、クイズはカードで出します(設定タブで変えられます)。</p>'}
     <div class="rowbtns"><button class="primary" data-action="start">始める</button></div>
   </section>`;
@@ -240,7 +263,10 @@ function renderQuiz(ctx) {
   const note = pick ? scoreNote(pick) : group ? groupLabel(group, ctx, cur) : orderNote(ctx, cur);
   const head = `<p class="meta">${qz.score ? `${qz.idx + 1} 問目` : `${qz.idx + 1} / ${qz.items.length}`}${st.format === 'choice' ? ` ｜ 正答 ${qz.ok} ｜ 第 ${qz.stage} 段階` : ''}` +
     (note ? ` ｜ ${note}` : '') + '</p>' + (qz.score ? leftBanner(ctx, qz.score) : '');
-  const stem = `<div class="stemrow"><div class="stem${isPhrase(cur) ? ' ph' : ''}" lang="${LANG.htmlLang}">${headHtml(cur)}</div>${sayButton(ctx, 'en', '発音')}</div>`;
+  const lang = ctx.langOf(cur);
+  // 混合の単語帳では、見出し語の前に言語の短い印を付ける(どの言語の語か)
+  const mark = ctx.mixed ? `<span class="langmark" title="${esc(lang.name)}">${esc(lang.short)}</span>` : '';
+  const stem = `<div class="stemrow">${mark}<div class="stem${isPhrase(cur) ? ' ph' : ''}" lang="${lang.htmlLang}">${headHtml(cur)}</div>${sayButton(ctx, cur, 'en', '発音')}</div>`;
   autoSay(ctx, qz, cur);
   const pause = '<button data-action="pause">中断</button>';
   if (st.format === 'card' || (qz.choice && !qz.choice.ok)) {
@@ -250,7 +276,7 @@ function renderQuiz(ctx) {
     const prev = st.format === 'card' ? '<button data-action="prev">← 前へ</button>' : '';
     return head + `<div class="q card striped"${stripeStyle(cur, '90deg')} data-action="flip">${why}${stem}${formsHtml(cur)}<div class="pos">${posLine(cur)}</div>
       ${qz.reveal ? `<div class="back">${cur.ja ? jaHtml(cur.ja) : '(意味なし)'}</div><div class="ex">${back}</div>` : '<p class="meta">タップで意味を表示</p>'}
-      ${qz.reveal && cur.ex ? `<div class="rowbtns">${sayButton(ctx, 'ex', '例文を聞く')}</div>` : ''}</div><div class="rowbtns">${prev}<button class="primary" data-action="next">次へ →</button>${pause}</div>`;
+      ${qz.reveal && cur.ex ? `<div class="rowbtns">${sayButton(ctx, cur, 'ex', '例文を聞く')}</div>` : ''}</div><div class="rowbtns">${prev}<button class="primary" data-action="next">次へ →</button>${pause}</div>`;
   }
   const choice = /** @type {import('../../core/distractors.js').ChoiceOk} */ (qz.choice);
   if (qz.stage === 1) {
@@ -279,7 +305,7 @@ function renderQuiz(ctx) {
     }[/** @type {Verdict} */ (qz.verdict)];
     const sub = [cur.exJa, cur.note].filter(Boolean).map(esc).join(' ／ ');
     h += `<div class="fb" role="status">${verdict}${missOften(ctx.book.records, keyOf(cur)) ? ' <span class="meta">よく間違える語</span>' : ''}
-      ${cur.ex ? `<div><span lang="${LANG.htmlLang}">${esc(cur.ex)}</span> ${sayButton(ctx, 'ex', '例文を聞く')}</div>` : ''}${sub ? `<div class="meta">${sub}</div>` : ''}
+      ${cur.ex ? `<div><span lang="${lang.htmlLang}">${esc(cur.ex)}</span> ${sayButton(ctx, cur, 'ex', '例文を聞く')}</div>` : ''}${sub ? `<div class="meta">${sub}</div>` : ''}
       <div class="rowbtns left"><button class="primary" data-action="next">次の問題 →</button>${pause}</div></div>`;
   } else {
     h += `<div class="rowbtns">${pause}</div>`;
@@ -290,13 +316,15 @@ function renderQuiz(ctx) {
 /**
  * 読み上げのボタン。読み上げを持たないブラウザでは出さない。使える音声が無ければ押せなくし、理由を添える(Docs/24_Speech.md)。
  * @param {Ctx} ctx
+ * @param {Word} cur 読む語(混合の単語帳では、語の言語の声で読む)
  * @param {'en' | 'ex'} what 見出し語か例文か
  * @param {string} label
  */
-function sayButton(ctx, what, label) {
+function sayButton(ctx, cur, what, label) {
   if (!speech.supported) return '';
-  const ok = speech.canSpeak(ctx.settings);
-  return `<button type="button" class="say" data-action="say" data-say="${what}"${ok ? '' : ' disabled title="この端末で使える${LANG.name}の音声がありません(設定タブを見てください)"'}>${label}</button>`;
+  const lang = ctx.langOf(cur);
+  const ok = speech.canSpeak(ctx.speechOf(cur), lang);
+  return `<button type="button" class="say" data-action="say" data-say="${what}"${ok ? '' : ` disabled title="この端末で使える${esc(lang.name)}の音声がありません(設定タブを見てください)"`}>${label}</button>`;
 }
 
 /**
@@ -310,7 +338,7 @@ function sayButton(ctx, what, label) {
  */
 function autoSay(ctx, qz, cur) {
   if (qz.said === qz.idx) return;
-  if (!ctx.settings.speechAuto || speech.speak(speechText(headword(cur)), ctx.settings)) qz.said = qz.idx;
+  if (!ctx.settings.speechAuto || speech.speak(speechText(headword(cur)), ctx.speechOf(cur), ctx.langOf(cur))) qz.said = qz.idx;
 }
 
 /**
@@ -358,7 +386,7 @@ function elapsed(h) {
 function leftBanner(ctx, scheme) {
   const sum = scoreSummary(ctx.book, SCORE_SCHEMES[scheme], Date.now(), st.kind);
   return sum.left
-    ? `<p class="meta">今日の残り ${sum.left} 語</p>`
+    ? `<p class="meta">今日の残り ${sum.left} 語${leftByLang(ctx, scheme)}</p>`
     : '<p class="todaydone" role="status">今日の残りは 0 語です。ここで区切ってかまいません(続けると、次に優先する語や新しい語を出します)。</p>';
 }
 
@@ -406,7 +434,8 @@ function record(ctx, w, r) {
   const pick = qz.items[qz.idx]?.pick;
   // 回答ログに出題方式と優先度を残す(スコア出題以外は方式の名前だけ。Docs/21_Quiz.md §6)
   const meta = { scheme: qz.score ?? /** @type {string} */ (st.source), P: pick ? loggedP(pick) : null };
-  return ctx.commit({ ...ctx.book, records: recordAnswer(ctx.book.records, keyOf(w), r.ok, r.self, at, meta) });
+  // 語の元の言語の単語帳に、読んでから 1 件足して書く(混合では回答ログに from も付く。app/main.js)
+  return ctx.answer(w, r.ok, r.self, at, meta);
 }
 
 /** @param {Ctx} ctx */
@@ -442,7 +471,7 @@ function bind(ctx) {
     if (act === 'say') {
       const w = qz.items[qz.idx]?.word;
       const now = w && ctx.book.words.find((x) => keyOf(x) === keyOf(w));
-      if (now) speech.speak(el.dataset.say === 'ex' ? now.ex ?? '' : speechText(headword(now)), ctx.settings);
+      if (now) speech.speak(el.dataset.say === 'ex' ? now.ex ?? '' : speechText(headword(now)), ctx.speechOf(now), ctx.langOf(now));
       return;
     }
     if (act === 'pause') {

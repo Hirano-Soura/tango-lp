@@ -63,6 +63,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
  * @typedef {object} Storage
  * @property {(today: string) => Promise<Loaded>} load 何も保存されていなければ空の単語帳を返す
  * @property {(book: Book) => Promise<void>} save
+ * @property {(today: string, fn: (book: Book) => Book) => Promise<Book>} update 保存してある単語帳を読み、fn で変えた単語帳を書く。
+ *   読むと書くを 1 つのトランザクションで行う(別のタブ・混合のページが同じ単語帳に書いた分を上書きしない。Docs/22_Storage.md §7)。書いた単語帳を返す
  * @property {(book: Book) => Promise<void>} restore 今の単語帳を退避してから、渡した単語帳で置き換える(C1)
  * @property {() => Promise<boolean>} canUndo 復元の直前の単語帳が退避してあるか
  * @property {() => Promise<void>} undoRestore 退避した単語帳に戻し、退避を消す。復元のあとの変更は消える
@@ -95,6 +97,37 @@ export async function openStorage(factory, opts = {}) {
       await write(db, (s) => {
         s.put(toBackup(book, now(), lang), BOOK);
       });
+    },
+
+    async update(today, fn) {
+      /** @type {Book | undefined} */
+      let next;
+      /** @type {unknown} */
+      let fail;
+      try {
+        await write(db, (s) => {
+          const req = s.get(BOOK);
+          req.onsuccess = () => {
+            try {
+              let cur = emptyBook();
+              if (req.result !== undefined) {
+                const r = readBackup(req.result, { today, lang });
+                if (r.fatal !== undefined || !r.book) throw new Error('保存してある単語帳が読めません: ' + r.fatal);
+                cur = r.book;
+              }
+              next = fn(cur);
+              s.put(toBackup(next, now(), lang), BOOK);
+            } catch (e) {
+              // 読めない・変えられないときは何も書かない(読めない中身を空の単語帳で上書きしない)
+              fail = e;
+              s.transaction.abort();
+            }
+          };
+        });
+      } catch (e) {
+        throw fail ?? e;
+      }
+      return /** @type {Book} */ (next);
     },
 
     async restore(book) {
