@@ -183,11 +183,20 @@ export function formParts(w) {
 }
 
 /**
+ * 見出し語に付ける定冠詞(性のある名詞だけ。無ければ空)。
+ * @param {Pick<Word, 'gender'>} w
+ * @returns {string}
+ */
+export function articleOf(w) {
+  return (w.gender && ARTICLE[w.gender]) || '';
+}
+
+/**
  * 冠詞を付けた見出し語(性のある名詞は「der Hund」。性の無い語は見出し語のまま)。
  * @param {Pick<Word, 'en' | 'gender'>} w
  * @returns {string}
  */
 export function headword(w) {
-  const a = w.gender ? ARTICLE[w.gender] : undefined;
+  const a = articleOf(w);
   return a ? `${a} ${w.en}` : w.en;
 }

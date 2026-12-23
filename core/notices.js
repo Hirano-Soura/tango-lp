@@ -16,6 +16,19 @@
 /** @type {readonly Readonly<Notice>[]} */
 export const NOTICES = Object.freeze([
   {
+    id: '2026-12-23-gender-label',
+    date: '2026-12-23',
+    version: '0.35.0',
+    title: '名詞の性が色で分かるようになりました',
+    important: false,
+    body: [
+      '名詞の見出し語を、性ごとの色で塗り分けました(男性 der は青・女性 die は赤・中性 das は緑・複数形でしか使わない名詞の die は黄土色)。'
+        + '左の濃い色が冠詞、右の薄い色が名詞です。学習・単語帳・記録・取り込みの確認表のどれにも付きます。',
+      '見出し語の下の複数形(「die Hunde」など)の die は女性の冠詞ではないので、色を付けません。性を入れていない名詞には付かないので、「単語帳」の「編集」で「性」を選んでください。',
+    ],
+    requires: 'gender',
+  },
+  {
     id: '2026-12-21-fixation',
     date: '2026-12-21',
     version: '0.34.0',
