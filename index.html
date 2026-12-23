@@ -14,7 +14,9 @@
     --pos-adj:#0d9488;--pos-adj-bg:#ccfbf1;--pos-adj-fg:#115e59;--pos-adv:#65a30d;--pos-adv-bg:#ecfccb;--pos-adv-fg:#3f6212;
     --pos-prep:#8b5a2b;--pos-prep-bg:#f3e8dc;--pos-prep-fg:#5b3a1a;--pos-conj:#64748b;--pos-conj-bg:#e2e8f0;--pos-conj-fg:#334155;
     --pos-pron:#ec4899;--pos-pron-bg:#fce7f3;--pos-pron-fg:#9d174d;--pos-intj:#b88a00;--pos-intj-bg:#fef9c3;--pos-intj-fg:#854d0e;
-    --pos-none:var(--line);--pos-none-bg:transparent;--pos-none-fg:var(--sub)}
+    --pos-none:var(--line);--pos-none-bg:transparent;--pos-none-fg:var(--sub);
+    /* 名詞の性の色(T-5.16)。冠詞の側 --gen-<性>・名詞の側 -bg。性の値は core/inflection.js の GENDER_VALUES */
+    --gen-m:#1d4ed8;--gen-m-bg:#dbeafe;--gen-f:#c81e1e;--gen-f-bg:#fee2e2;--gen-n:#15803d;--gen-n-bg:#dcfce7;--gen-pl:#a16207;--gen-pl-bg:#fef3c7}
   @media (prefers-color-scheme: dark){
     :root{--bg:#111318;--card:#1b1e25;--ink:#e5e7eb;--sub:#9ca3af;--accent:#60a5fa;--ok:#4ade80;--ng:#f87171;--line:#2d323c;--star:#fbbf24;
       --choice:#20242c;--yesbg:#172554;--yesbd:#1d4ed8;--yesfg:#bfdbfe;--nobg:#3b1212;--nobd:#b91c1c;--nofg:#fecaca;
@@ -22,7 +24,8 @@
       --pos-n:#60a5fa;--pos-n-bg:#172554;--pos-n-fg:#bfdbfe;--pos-v:#fb923c;--pos-v-bg:#431407;--pos-v-fg:#fed7aa;
       --pos-adj:#2dd4bf;--pos-adj-bg:#042f2e;--pos-adj-fg:#99f6e4;--pos-adv:#a3e635;--pos-adv-bg:#1a2e05;--pos-adv-fg:#d9f99d;
       --pos-prep:#c08457;--pos-prep-bg:#3b2414;--pos-prep-fg:#f5d0b0;--pos-conj:#94a3b8;--pos-conj-bg:#1e293b;--pos-conj-fg:#cbd5e1;
-      --pos-pron:#f472b6;--pos-pron-bg:#500724;--pos-pron-fg:#fbcfe8;--pos-intj:#facc15;--pos-intj-bg:#422006;--pos-intj-fg:#fef08a}
+      --pos-pron:#f472b6;--pos-pron-bg:#500724;--pos-pron-fg:#fbcfe8;--pos-intj:#facc15;--pos-intj-bg:#422006;--pos-intj-fg:#fef08a;
+      --gen-m:#7db1ff;--gen-m-bg:#1b3163;--gen-f:#ff8f8f;--gen-f-bg:#5a2020;--gen-n:#5fdc8b;--gen-n-bg:#174a2e;--gen-pl:#f2c744;--gen-pl-bg:#453309}
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:"Segoe UI","Hiragino Sans","Yu Gothic UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
@@ -80,6 +83,13 @@
   .k-none{--c:var(--pos-none);--cb:var(--pos-none-bg);--cf:var(--pos-none-fg)}
   .pc{display:inline-block;font-size:12px;font-weight:600;line-height:1.5;border-radius:6px;padding:0 6px;background:var(--cb);color:var(--cf);border:1px solid var(--c)}
   .pc.k-none{font-weight:400;border-style:dashed}
+  /* 名詞の見出し語: 1 つの枠を冠詞の側と名詞の側で塗り分ける。長い語が折り返しても、冠詞の側は枠の高さいっぱいに伸びる */
+  .gen-m{--c:var(--gen-m);--cb:var(--gen-m-bg)}
+  .gen-f{--c:var(--gen-f);--cb:var(--gen-f-bg)}
+  .gen-n{--c:var(--gen-n);--cb:var(--gen-n-bg)}
+  .gen-pl{--c:var(--gen-pl);--cb:var(--gen-pl-bg)}
+  .hw{display:inline-flex;max-width:100%;border-radius:.26em;padding-right:.42em;line-height:1.45;background:var(--cb);color:var(--ink)}
+  .hw .art{flex:none;padding:0 .42em;margin-right:.36em;border-radius:.26em 0 0 .26em;background:var(--c);color:var(--card)}
   .q.striped{position:relative;overflow:hidden}
   .q.striped::before{content:'';position:absolute;left:0;right:0;top:0;height:5px;background:var(--stripe)}
   .words{overflow:hidden}

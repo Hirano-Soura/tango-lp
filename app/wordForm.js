@@ -3,7 +3,7 @@
 
 import { esc, field, splitTags } from './dom.js';
 import { isPhrase, TRANS_VALUES, TRANS_LABEL, KIND_NAMES, posColorParts, posColorKeys } from '../core/word.js';
-import { GENDER_VALUES, CASE_VALUES, ARTICLE, formsText, formParts, headword } from '../core/inflection.js';
+import { GENDER_VALUES, CASE_VALUES, ARTICLE, formsText, formParts, articleOf } from '../core/inflection.js';
 import { LANG } from './lang.js';
 
 /** @typedef {import('../core/word.js').Word} Word */
@@ -101,11 +101,14 @@ export function readWordFields(form) {
 
 /**
  * 見出し語の表示(性のある名詞は冠詞を付けて「der Hund」)。esc 済み。
+ * 性のある名詞は 1 つの枠を冠詞の側(濃い色)と名詞の側(薄い色)に塗り分ける(T-5.16。Docs/23_Screens.md §5)。
+ * 色の値は index.html の CSS 変数だけが持つ。文字は core の headword と同じ。
  * @param {Pick<Word, 'en' | 'gender'>} w
  * @returns {string}
  */
 export function headHtml(w) {
-  return esc(headword(w));
+  const a = articleOf(w);
+  return a ? `<span class="hw gen-${w.gender}"><span class="art">${a}</span> ${esc(w.en)}</span>` : esc(w.en);
 }
 
 /**
