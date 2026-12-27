@@ -6,6 +6,7 @@ import { allStats, sortStats, statsCsv, firstDates } from '../../core/review.js'
 import { sessionsOf } from '../../core/book.js';
 import { transBadge, jaHtml, headHtml, posChips } from '../wordForm.js';
 import { PAGE } from '../lang.js';
+import { countBoxes, unreadNote } from '../todayCount.js';
 import { SCORE_SCHEMES, DEFAULT_SCHEME, isScoreScheme, scoreOf } from '../../core/scoreOrder.js';
 
 /** @typedef {import('../dom.js').Ctx} Ctx */
@@ -38,11 +39,8 @@ export function render(ctx) {
 
   const day = ctx.todayCount;
   let h = `<h2 class="sumhead">今日</h2>
-  <div class="sumgrid" id="sum-today">
-    <div class="sumbox"><b>${day.words}</b><span>回答した語</span></div>
-    <div class="sumbox"><b>${day.answers}</b><span>回答数</span></div>
-  </div>
-  <p class="meta sumnote">${esc(day.scope)}の合計です。今日答えたあとに単語帳から消した語も数えます。${day.unread.length ? `<b class="ng">${esc(day.unread.join('と'))}の単語帳が読めないので、その分は入っていません。</b>` : ''}</p>
+  <div class="sumgrid today" id="sum-today">${countBoxes(day)}</div>
+  <p class="meta sumnote">${esc(day.scope)}の合計です。今日答えたあとに単語帳から消した語も数えます。${unreadNote(day)}</p>
   <h2 class="sumhead">これまで</h2>
   <div class="sumgrid" id="sum-all">
     <div class="sumbox"><b>${book.words.length}</b><span>単語帳の語数</span></div>

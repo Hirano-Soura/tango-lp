@@ -7,7 +7,7 @@
 
 import { openStorage } from './storage.js';
 import { today, esc, actionOf } from './dom.js';
-import { dayRange, readRecords } from './todayCount.js';
+import { dayRange, readRecords, countRow } from './todayCount.js';
 import * as speech from './speech.js';
 import * as study from './tabs/study.js';
 import * as list from './tabs/list.js';
@@ -48,6 +48,7 @@ const TABS = [
 
 const content = /** @type {HTMLElement} */ (document.getElementById('content'));
 const nav = /** @type {HTMLElement} */ (document.getElementById('tabs'));
+const todayRow = /** @type {HTMLElement} */ (document.getElementById('today-row'));
 const toast = /** @type {HTMLElement} */ (document.getElementById('toast'));
 const langNav = /** @type {HTMLElement | null} */ (document.getElementById('langs'));
 
@@ -234,11 +235,11 @@ async function main() {
       : `<a href="${pageHref(p.id, app.tab)}">${esc(p.name)}</a>`).join('');
   }
 
-  /** タブの行の右端に出す、今日の回答した語と回答数(Docs/23_Screens.md §1) */
-  function todayHtml() {
-    const { words, answers, scope, unread } = ctx.todayCount;
-    const missing = unread.length ? `。${unread.join('と')}は読めないので入っていません` : '';
-    return `<span id="today-count" title="${esc(`今日の回答した語と回答数(${scope}の合計${missing})`)}">今日 <b>${words}</b>語・<b>${answers}</b>回</span>`;
+  /** 見出しの下の行に、今日の回答した語と回答数を出す(Docs/23_Screens.md §1) */
+  function renderToday() {
+    const t = ctx.todayCount;
+    todayRow.innerHTML = countRow(t);
+    todayRow.title = `${t.scope}の合計${t.unread.length ? `。${t.unread.join('と')}は読めないので入っていません` : ''}`;
   }
 
   function render() {
@@ -249,7 +250,8 @@ async function main() {
       const dot = id === 'notice' && unread;
       return `<button role="tab" data-tab="${id}" aria-selected="${app.tab === id}" class="${app.tab === id ? 'active' : ''}"` +
         `${dot ? ' aria-describedby="notice-unread"' : ''}>${esc(label)}${dot ? '<span class="dot" aria-hidden="true"></span>' : ''}</button>`;
-    }).join('') + (unread ? '<span id="notice-unread" hidden>読んでいない重要なお知らせがあります</span>' : '') + todayHtml();
+    }).join('') + (unread ? '<span id="notice-unread" hidden>読んでいない重要なお知らせがあります</span>' : '');
+    renderToday();
     const tab = TABS.find(([id]) => id === app.tab) ?? TABS[0];
     content.onclick = null;
     content.onchange = null;
@@ -295,14 +297,12 @@ async function main() {
     if (app.tab === 'settings' || app.tab === 'study') render();
   });
   // 別のタブで答えた分と日付の変わり目を、画面に戻ったときに今日の数へ入れる。
-  // 入力中の欄を消さないよう、数の所だけを描き直す(記録タブには入力欄が無いので、全体を描き直す)
+  // 入力中の欄と解いている問題を描き直さないよう、見出しの数だけを変える(記録タブと学習の開始画面は中にも数を出すので、全体を描き直す)
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible') return;
     app.others = await readRecords(indexedDB, OTHER_LANGS, today());
-    const el = document.getElementById('today-count');
-    if (!el) return;
-    if (app.tab === 'stats') render();
-    else el.outerHTML = todayHtml();
+    if (content.querySelector('#sum-today, #study-today')) render();
+    else renderToday();
   });
   // ?tab=notice で通知タブから始めたときも、タブを押して開いたとき(go)と同じく既読にする
   if (app.tab === 'notice') readNotices();
