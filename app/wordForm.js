@@ -3,7 +3,8 @@
 
 import { esc, field, splitTags } from './dom.js';
 import { isPhrase, TRANS_VALUES, TRANS_LABEL, KIND_NAMES, posColorParts, posColorKeys } from '../core/word.js';
-import { GENDER_VALUES, CASE_VALUES, ARTICLE, formsText, formParts, articleOf } from '../core/inflection.js';
+import { GENDER_VALUES, CASE_VALUES, ARTICLE, formsText, articleOf } from '../core/inflection.js';
+import { markedFormParts } from '../core/irregular.js';
 import { LANG } from './lang.js';
 
 /** @typedef {import('../core/word.js').Word} Word */
@@ -148,17 +149,46 @@ export function stripeStyle(w, dir) {
 }
 
 /**
+ * 形の名前を印にする class。不規則な形があればその色、過去分詞が規則どおりで ist だけが目印なら ist の色。
+ * @param {import('../core/irregular.js').MarkedFormPart} p
+ * @returns {string}
+ */
+function irrClass(p) {
+  if (p.spans.some((s) => s.mark === 'irregular')) return ` irr irr-${p.color}`;
+  return p.spans.some((s) => s.mark === 'sein') ? ' irr irr-sein' : '';
+}
+
+/**
+ * 形の一部分。規則形と違う文字は、続くものを 1 つの span にまとめる。
+ * @param {import('../core/irregular.js').FormSpan} s
+ * @returns {string}
+ */
+function spanHtml(s) {
+  if (!s.mark) return esc(s.text);
+  if (s.mark === 'sein') return `<span class="ir irr-sein"><span class="ch">${esc(s.text)}</span></span>`;
+  /** @type {{ on: boolean, text: string }[]} */
+  const runs = [];
+  [...s.text].forEach((c, i) => {
+    const on = !!s.changed?.[i];
+    const last = runs[runs.length - 1];
+    if (last && last.on === on) last.text += c; else runs.push({ on, text: c });
+  });
+  return `<span class="ir">${runs.map((r) => (r.on ? `<span class="ch">${esc(r.text)}</span>` : esc(r.text))).join('')}</span>`;
+}
+
+/**
  * 変化の行(T-5.12)。見出し語の下に置き、形ごとに名前を添える(「fährt(3単現) / fuhr(過去) / ist gefahren(完了)」)。
- * 形と名前の組は core の formParts が決め、ここは HTML にするだけ。変化を持たない語(英語の語を含む)は空。
+ * 不規則な形には地を敷き、規則形と違う文字に色を付け、形の名前を印にする(T-5.17)。完了の ist は別の色にする。
+ * 形と名前の組・強調する部分は core の markedFormParts が決め、ここは HTML にするだけ。変化を持たない語(英語の語を含む)は空。
  * @param {Word} w
  * @param {Readonly<import('../core/lang.js').LangSpec>} lang 語の言語(混合の単語帳ではページの言語と違うので、呼ぶ側が渡す。Docs/26_Languages.md §2)
  * @returns {string}
  */
 export function formsHtml(w, lang) {
-  const parts = formParts(w);
+  const parts = markedFormParts(w);
   if (!parts.length) return '';
   return `<div class="forms-row">${parts.map((p) => (p.form
-    ? `<span class="fm"><b lang="${lang.htmlLang}">${esc(p.form)}</b><small>${esc(p.label)}</small></span>`
+    ? `<span class="fm${irrClass(p)}"><b lang="${lang.htmlLang}">${p.spans.map(spanHtml).join('')}</b><small>${esc(p.label)}</small></span>`
     : `<span class="none">${esc(p.label)}</span>`)).join('')}</div>`;
 }
 

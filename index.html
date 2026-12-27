@@ -16,7 +16,10 @@
     --pos-pron:#ec4899;--pos-pron-bg:#fce7f3;--pos-pron-fg:#9d174d;--pos-intj:#b88a00;--pos-intj-bg:#fef9c3;--pos-intj-fg:#854d0e;
     --pos-none:var(--line);--pos-none-bg:transparent;--pos-none-fg:var(--sub);
     /* 名詞の性の色(T-5.16)。冠詞の側 --gen-<性>・名詞の側 -bg。性の値は core/inflection.js の GENDER_VALUES */
-    --gen-m:#1d4ed8;--gen-m-bg:#dbeafe;--gen-f:#c81e1e;--gen-f-bg:#fee2e2;--gen-n:#15803d;--gen-n-bg:#dcfce7;--gen-pl:#a16207;--gen-pl-bg:#fef3c7}
+    --gen-m:#1d4ed8;--gen-m-bg:#dbeafe;--gen-f:#c81e1e;--gen-f-bg:#fee2e2;--gen-n:#15803d;--gen-n-bg:#dcfce7;--gen-pl:#a16207;--gen-pl-bg:#fef3c7;
+    /* 不規則変化の強調(T-5.17)。規則形と違う文字と印 --irr-<鍵>・形の地 -bg。鍵は品詞の色の鍵と、完了の ist の sein */
+    --irr-v:var(--pos-v-fg);--irr-v-bg:var(--pos-v-bg);--irr-adj:var(--pos-adj-fg);--irr-adj-bg:var(--pos-adj-bg);
+    --irr-adv:var(--pos-adv-fg);--irr-adv-bg:var(--pos-adv-bg);--irr-sein:#a8168f;--irr-sein-bg:#fbe3f6}
   @media (prefers-color-scheme: dark){
     :root{--bg:#111318;--card:#1b1e25;--ink:#e5e7eb;--sub:#9ca3af;--accent:#60a5fa;--ok:#4ade80;--ng:#f87171;--line:#2d323c;--star:#fbbf24;
       --choice:#20242c;--yesbg:#172554;--yesbd:#1d4ed8;--yesfg:#bfdbfe;--nobg:#3b1212;--nobd:#b91c1c;--nofg:#fecaca;
@@ -25,7 +28,9 @@
       --pos-adj:#2dd4bf;--pos-adj-bg:#042f2e;--pos-adj-fg:#99f6e4;--pos-adv:#a3e635;--pos-adv-bg:#1a2e05;--pos-adv-fg:#d9f99d;
       --pos-prep:#c08457;--pos-prep-bg:#3b2414;--pos-prep-fg:#f5d0b0;--pos-conj:#94a3b8;--pos-conj-bg:#1e293b;--pos-conj-fg:#cbd5e1;
       --pos-pron:#f472b6;--pos-pron-bg:#500724;--pos-pron-fg:#fbcfe8;--pos-intj:#facc15;--pos-intj-bg:#422006;--pos-intj-fg:#fef08a;
-      --gen-m:#7db1ff;--gen-m-bg:#1b3163;--gen-f:#ff8f8f;--gen-f-bg:#5a2020;--gen-n:#5fdc8b;--gen-n-bg:#174a2e;--gen-pl:#f2c744;--gen-pl-bg:#453309}
+      --gen-m:#7db1ff;--gen-m-bg:#1b3163;--gen-f:#ff8f8f;--gen-f-bg:#5a2020;--gen-n:#5fdc8b;--gen-n-bg:#174a2e;--gen-pl:#f2c744;--gen-pl-bg:#453309;
+      /* 品詞の印の地(-bg)はカードの地とほとんど同じ明るさで見えないので、暗いテーマだけ濃い値を持つ */
+      --irr-v:#ffb257;--irr-v-bg:#6f2a10;--irr-adj:#4ff0d8;--irr-adj-bg:#0c5049;--irr-adv:#c6f25f;--irr-adv-bg:#364f12;--irr-sein:#ff9ff0;--irr-sein-bg:#6b1d60}
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:"Segoe UI","Hiragino Sans","Yu Gothic UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
@@ -95,10 +100,18 @@
   .words{overflow:hidden}
   .word.striped{position:relative}
   .word.striped::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--stripe)}
-  .forms-row{display:flex;flex-wrap:wrap;gap:4px 22px;margin:2px 0 8px}
+  .forms-row{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 8px}
   .forms-row .fm{display:flex;flex-direction:column;align-items:center;line-height:1.25}
   .forms-row .fm b{font-weight:600;color:var(--ink);font-size:16px;white-space:nowrap}
-  .forms-row .fm small{font-size:11px;color:var(--sub);margin-top:1px}
+  .forms-row .fm small{font-size:11px;line-height:1.5;color:var(--sub);margin-top:3px}
+  /* 不規則変化の強調: 形に薄い地、規則形と違う文字に色、形の名前を塗りつぶしの印に */
+  .irr-v{--c:var(--irr-v);--cb:var(--irr-v-bg)}
+  .irr-adj{--c:var(--irr-adj);--cb:var(--irr-adj-bg)}
+  .irr-adv{--c:var(--irr-adv);--cb:var(--irr-adv-bg)}
+  .irr-sein{--c:var(--irr-sein);--cb:var(--irr-sein-bg)}
+  .forms-row .ir{background:var(--cb);border-radius:.25em;padding:.04em .18em}
+  .forms-row .ir .ch{color:var(--c)}
+  .forms-row .irr small{background:var(--c);color:var(--card);border-radius:6px;padding:0 7px;font-weight:600}
   .forms-row .none{color:var(--sub);font-size:14px}
   .q .forms-row .fm b{font-size:20px}
   .q.card .forms-row{justify-content:center}
