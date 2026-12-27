@@ -72,6 +72,12 @@ export const PAGE = IS_MIXED ? { id: MIXED.id, name: MIXED.name } : { id: LANG.i
 /** このページで開く単語帳の言語(混合なら画面で開ける言語すべて) */
 export const BOOK_LANGS = IS_MIXED ? MIXED_LANGS : Object.freeze([LANG]);
 
+/** 画面で開ける言語のうち、このページで開かないもの(今日の回答した語・回答数に合わせる。app/todayCount.js) */
+export const OTHER_LANGS = Object.freeze(MIXED_LANGS.filter((l) => !BOOK_LANGS.includes(l)));
+
+/** 画面で開ける言語すべての名前(宣言の順。今日の数が何の合計かを示す) */
+export const ALL_LANG_NAMES = Object.freeze(MIXED_LANGS.map((l) => l.name));
+
 /** 混合のページの設定だけを置くデータベースの名前 */
 export const MIXED_DB_NAME = MIXED.dbName;
 

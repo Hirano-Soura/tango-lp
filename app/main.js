@@ -7,6 +7,7 @@
 
 import { openStorage } from './storage.js';
 import { today, esc, actionOf } from './dom.js';
+import { dayRange, readRecords } from './todayCount.js';
 import * as speech from './speech.js';
 import * as study from './tabs/study.js';
 import * as list from './tabs/list.js';
@@ -17,10 +18,11 @@ import * as qa from './tabs/qa.js';
 import * as notice from './tabs/notice.js';
 import { NOTICES as ALL_NOTICES, noticesForLangs, unreadImportant, unreadIds } from '../core/notices.js';
 import { recordAnswer } from '../core/review.js';
+import { dayCount } from '../core/todayCount.js';
 import { toggleStar, undoChange } from '../core/book.js';
 import { keyOf, nsOf } from '../core/word.js';
 import { mergeBooks } from '../core/multiBook.js';
-import { LANG, IS_DEFAULT, IS_MIXED, BOOK_LANGS, MIXED_DB_NAME, PAGE, PAGES, START_TAB, pageHref, langOf } from './lang.js';
+import { LANG, IS_DEFAULT, IS_MIXED, BOOK_LANGS, OTHER_LANGS, ALL_LANG_NAMES, MIXED_DB_NAME, PAGE, PAGES, START_TAB, pageHref, langOf } from './lang.js';
 
 /** このページに出すお知らせ(自他のお知らせは英語だけ)。混合のページは、まとめる言語のお知らせを合わせる */
 const NOTICES = noticesForLangs(ALL_NOTICES, BOOK_LANGS);
@@ -92,6 +94,8 @@ async function main() {
     /** @type {{ label: string, before: Book, after: Book } | null} */ undo: null,
     /** @type {string} */ note: loaded.warnings.length ? '保存してある単語帳を読むときの注意: ' + loaded.warnings.join(' / ') : '',
     restoreUndo: IS_MIXED ? false : await storage.canUndo(),
+    /** 開いていない言語の記録(今日の回答した語・回答数にだけ使う) */
+    others: await readRecords(indexedDB, OTHER_LANGS, today()),
   };
 
   /**
@@ -200,6 +204,13 @@ async function main() {
       await updateOne(key, (b, k) => toggleStar(b, k));
       render();
     },
+    get todayCount() {
+      return {
+        ...dayCount([app.book.records, ...app.others.records], dayRange()),
+        scope: ALL_LANG_NAMES.join('と'),
+        unread: app.others.unread,
+      };
+    },
     speechOf: (w) => (mixed ? { ...app.settings, speechVoice: mixed.voices[ctx.langOf(w).id] ?? '' } : app.settings),
   };
 
@@ -223,6 +234,13 @@ async function main() {
       : `<a href="${pageHref(p.id, app.tab)}">${esc(p.name)}</a>`).join('');
   }
 
+  /** タブの行の右端に出す、今日の回答した語と回答数(Docs/23_Screens.md §1) */
+  function todayHtml() {
+    const { words, answers, scope, unread } = ctx.todayCount;
+    const missing = unread.length ? `。${unread.join('と')}は読めないので入っていません` : '';
+    return `<span id="today-count" title="${esc(`今日の回答した語と回答数(${scope}の合計${missing})`)}">今日 <b>${words}</b>語・<b>${answers}</b>回</span>`;
+  }
+
   function render() {
     renderLangs();
     // 読んでいない重要なお知らせがあれば、通知タブのボタンの右上に赤い点を出す(名前は変えず、説明で知らせる)
@@ -231,7 +249,7 @@ async function main() {
       const dot = id === 'notice' && unread;
       return `<button role="tab" data-tab="${id}" aria-selected="${app.tab === id}" class="${app.tab === id ? 'active' : ''}"` +
         `${dot ? ' aria-describedby="notice-unread"' : ''}>${esc(label)}${dot ? '<span class="dot" aria-hidden="true"></span>' : ''}</button>`;
-    }).join('') + (unread ? '<span id="notice-unread" hidden>読んでいない重要なお知らせがあります</span>' : '');
+    }).join('') + (unread ? '<span id="notice-unread" hidden>読んでいない重要なお知らせがあります</span>' : '') + todayHtml();
     const tab = TABS.find(([id]) => id === app.tab) ?? TABS[0];
     content.onclick = null;
     content.onchange = null;
@@ -275,6 +293,16 @@ async function main() {
   // 音声の一覧はあとから届くことがある。届いたら、音声を使うタブを描き直す(読み上げのボタンと設定の一覧を出し直す)
   speech.onVoicesChanged(() => {
     if (app.tab === 'settings' || app.tab === 'study') render();
+  });
+  // 別のタブで答えた分と日付の変わり目を、画面に戻ったときに今日の数へ入れる。
+  // 入力中の欄を消さないよう、数の所だけを描き直す(記録タブには入力欄が無いので、全体を描き直す)
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible') return;
+    app.others = await readRecords(indexedDB, OTHER_LANGS, today());
+    const el = document.getElementById('today-count');
+    if (!el) return;
+    if (app.tab === 'stats') render();
+    else el.outerHTML = todayHtml();
   });
   // ?tab=notice で通知タブから始めたときも、タブを押して開いたとき(go)と同じく既読にする
   if (app.tab === 'notice') readNotices();

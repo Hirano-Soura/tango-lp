@@ -41,6 +41,8 @@
   nav button.active{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}
   nav button{position:relative}
   /* 言語の切り替えの行(混合・英語・ドイツ語 …)。押すとそのページを開き直す(Docs/23_Screens.md §1) */
+  #today-count{margin-left:auto;align-self:center;font-size:13px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+  #today-count b{color:var(--ink);font-size:15px}
   .headrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
   #langs{margin-top:0;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
   #langs a{padding:3px 12px;font-size:13px;color:var(--sub);text-decoration:none;background:var(--card);border-left:1px solid var(--line)}
@@ -207,6 +209,9 @@
   .cause::before{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;color:var(--card);font-size:14px;line-height:1}
   .cause.up::before{content:'\203A';background:var(--ok)} .cause.down::before{content:'\2039';background:var(--ng)}
   .sumgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 14px}
+  #sum-today{grid-template-columns:1fr 1fr;margin-bottom:4px}
+  .sumhead{font-size:14px;margin:0 0 6px;color:var(--sub)}
+  .sumnote{margin:0 0 14px}
   .sumbox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
   .sumbox b{display:block;font-size:19px;line-height:1.35}
   .sumbox span{font-size:11.5px;color:var(--sub)}
