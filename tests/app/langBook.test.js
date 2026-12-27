@@ -113,9 +113,9 @@ test('保存の陽性対照: 英語の単語帳を同じデータベース名で
 
 // --- お知らせ ---------------------------------------------------------------------
 
-test('お知らせ: 自他のお知らせは英語の単語帳にだけ、変化の行と性の塗り分けのお知らせはドイツ語の単語帳にだけ出す', () => {
+test('お知らせ: 自他のお知らせは英語の単語帳にだけ、変化の行・性の塗り分け・不規則変化のお知らせはドイツ語の単語帳にだけ出す', () => {
   const en = noticesFor(NOTICES, LANGS.en).map((n) => n.id);
-  const deOnly = ['2026-12-23-gender-label', '2026-12-19-forms-row'];
+  const deOnly = ['2026-12-28-irregular-forms', '2026-12-23-gender-label', '2026-12-19-forms-row'];
   assert.deepEqual(en, NOTICES.map((n) => n.id).filter((id) => !deOnly.includes(id)));
   const de = noticesFor(NOTICES, DE).map((n) => n.id);
   assert.ok(!de.includes('2026-10-07-trans'));
