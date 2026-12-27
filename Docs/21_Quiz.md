@@ -11,6 +11,8 @@
 | `tests/core/builtinVocab.test.js` | 内蔵語彙の語数と項目、実データで 1 語の単語帳から 4 択が作れること |
 | `core/review.js` | 復習ミックス(`reviewMix`)・正誤の記録(`recordAnswer`)・2 段階クイズの判定(`stage1Record` `stage2Judge`)・集計(`allStats` `sortStats` `statsCsv`) |
 | `tests/core/review.test.js` | §5・§6 の規則(判定表と 1 問 1 件を含む)と、出題集合の INV-5 |
+| `core/todayCount.js` | 1日に答えた量(`dayCount`。§6) |
+| `tests/core/todayCount.test.js` | §6 の今日の回答した語・回答数の数え方(0時の境目・同じ語・言語の合計・消した語) |
 | `core/studyOrder.js` | 復習ミックス以外の出題順と語数の切り詰め(`studyOrder`。§7) |
 | `tests/core/studyOrder.test.js` | §7 の各順・同順位の扱い・語数と種別の絞り込み・INV-5(陽性対照つき) |
 | `core/scoreOrder.js` | スコア出題(§8): 方式の設定(`SCORE_SCHEMES`)・推定の安定度(`stabilityOf`)・優先度(`priority`)・次の 1 語(`pickNext`)・今日の残り(`scoreSummary`) |
@@ -142,6 +144,12 @@
 - 思い違い = 「わかる」と申告して外した回数。思い違い率 = 思い違い / 「わかる」の申告回数
 - 正誤の CSV は既存アプリと同じ列(混合の単語帳では先頭に `lang` を足す。[26_Languages.md](26_Languages.md) §5)で、改行は CRLF。Excel 向けの BOM は、ファイルに書き出す画面側で付ける
 - 利用者が語に付けた印(`starred`)を集計と CSV に含める
+- **今日の回答した語と回答数**(`dayCount`。T-5.18)。回答ログの日時が、端末の時刻の今日(0時から次の0時の前まで。`app/todayCount.js` の `dayRange`)に入る回答を数える
+  - 回答した語は異なり語数(同じ語は何度答えても1語)、回答数は延べの回数。記録を1件積むたびに回答数が1増えるので、「わからない」と不正解も数え、記録の残らないカード形式は数えない
+  - 画面で開ける言語すべての合計。同じ綴りでも言語が違えば別の語
+  - 今日答えたあとに単語帳から消した語も数える(消しても、今日答えたことは変わらない)。記録タブの「これまで」の回答数は今の単語帳の語だけなので、今日の数のほうが多いことがある
+  - 回答ログの無い記録(ログを入れる前のバックアップを読み込んだもの)は、最後の回答の日時だけを使う
+  - 陽性対照: 語の数え方・範囲の両端・言語の合計・ログを使うことを1つずつ壊すと、`tests/core/todayCount.test.js` が落ちる(2026-12-28に確認)
 - 並べ替え(`sortStats`)。同順位は元の順を保つ
 
 | 種類 | 順 | 同順位のとき |

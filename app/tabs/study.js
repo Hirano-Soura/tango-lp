@@ -19,6 +19,7 @@ import { speechText } from '../../core/speech.js';
 import { headword } from '../../core/inflection.js';
 import * as speech from '../speech.js';
 import { BOOK_LANGS } from '../lang.js';
+import { countBoxes, unreadNote } from '../todayCount.js';
 
 /** @typedef {import('../dom.js').Ctx} Ctx */
 /** @typedef {import('../../core/word.js').Word} Word */
@@ -156,7 +157,7 @@ function renderStart(ctx, few) {
     const sum = scoreSummary(ctx.book, SCORE_SCHEMES[source], Date.now(), st.kind);
     const about = `語ごとの保持率(前に答えてからの時間で下がる、今どれだけ覚えているかの推定値)から、期限(保持率が ${Math.round(SCORE_SCHEMES[source].rStar * 100)}% まで下がる頃)の来た語を 1 問ずつ出します。${SCORE_SCHEMES[source].desc}回の区切りは無く、いつやめても、次に開いたときは答えたばかりの語ではなく、期限の来た語から始まります。新しく足した語は、決まった割合で古い順に混ぜます。` +
       `<br>今日の残り <b>${sum.left}</b> 語${leftByLang(ctx, source)}(期限の来た語 ${sum.due} 語・まだ出していない語 ${sum.unseen} 語)。(語数は選べません)`;
-    return startPanel(ctx, sel, few, noCount, about);
+    return startPanel(ctx, sel, few, noCount, about, sum.left);
   }
   const about = {
     mix: `復習ミックスは、${base === ctx.today || !base ? '今日' : `直近(${esc(base)})`}追加した語・1 回前・3 回前・よく間違える語・回答の少ない語の順に出します。`,
@@ -167,7 +168,7 @@ function renderStart(ctx, few) {
     oldest: '前に追加した語から出します。',
     lowAcc: '正答率の低い語から出します。まだ解いていない語は最後です。',
   }[/** @type {'mix' | StudyOrder} */ (source)];
-  return startPanel(ctx, sel, few, noCount, `${about}${source === 'mix' ? '(語数は選べません)' : ''}`);
+  return startPanel(ctx, sel, few, noCount, `${about}${source === 'mix' ? '(語数は選べません)' : ''}`, null);
 }
 
 /**
@@ -176,8 +177,9 @@ function renderStart(ctx, few) {
  * @param {string} few 4 択を作れない単語帳の知らせの主語(cardOnly)
  * @param {boolean} noCount 語数を選ばせない(復習ミックスとスコア出題)
  * @param {string} about 説明文(HTML)
+ * @param {number | null} left 今日の残り(スコア出題以外では null)
  */
-function startPanel(ctx, sel, few, noCount, about) {
+function startPanel(ctx, sel, few, noCount, about, left) {
   return `<section class="panel">
     <h2>学習</h2>
     <div class="toolrow">
@@ -189,8 +191,23 @@ function startPanel(ctx, sel, few, noCount, about) {
     <p class="meta">${about}</p>
     ${ctx.mixed ? `<p class="meta">混合の単語帳: ${BOOK_LANGS.map((l) => esc(l.name)).join('・')}の単語帳の語をまとめて出します。答えた記録は、その語の言語の単語帳に残ります。復習ミックスは各言語の単語帳で選べます。</p>` : ''}
     ${few ? `<p class="stagebanner">${few}が 4 語未満で内蔵語彙を使わない設定なので、${ctx.mixed ? 'その言語の問題' : 'クイズ'}はカードで出します(設定タブで変えられます)。</p>` : ''}
+    ${todayPanel(ctx, left)}
     <div class="rowbtns"><button class="primary" data-action="start">始める</button></div>
   </section>`;
+}
+
+/**
+ * 開始の画面に出す、今日答えた量と今日の残り(Docs/23_Screens.md §4)。
+ * 答えた量は画面で開ける言語の合計、残りは開いている単語帳の分なので、範囲が違うときはそのことを書く。
+ * @param {Ctx} ctx
+ * @param {number | null} left
+ */
+function todayPanel(ctx, left) {
+  const t = ctx.todayCount;
+  const note = left === null || ctx.mixed ? `${esc(t.scope)}の合計です。` : `回答した語と回答数は${esc(t.scope)}の合計、残りの語はこの単語帳の分です。`;
+  return `<h3 class="sumhead">今日</h3>
+    <div class="sumgrid today" id="study-today">${countBoxes(t)}${left === null ? '' : `<div class="sumbox"><b>${left}</b><span>残りの語</span></div>`}</div>
+    <p class="meta sumnote">${note}${unreadNote(t)}</p>`;
 }
 
 /** @param {Ctx} ctx */

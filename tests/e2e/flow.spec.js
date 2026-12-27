@@ -30,7 +30,7 @@ test('追加 → 学習 → 記録 → 編集 → 削除 → 元に戻す', asyn
 
   // 記録
   await tab(page, '記録').click();
-  await expect(page.locator('.sumbox', { hasText: '回答数' }).locator('b')).toHaveText('1');
+  await expect(page.locator('#sum-all .sumbox', { hasText: '回答数' }).locator('b')).toHaveText('1');
   await expect(page.locator('.sumbox', { hasText: '正答率' }).locator('b')).toHaveText('100%');
   await expect(page.locator('tbody tr')).toHaveCount(1);
 

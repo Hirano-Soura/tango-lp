@@ -30,6 +30,7 @@
  * @property {(w: Word, ok: boolean, self: boolean, at: string, meta: { scheme: string, P: number | string | null }) => Promise<void>} answer
  *   1 回の回答を、語の元の言語の単語帳に記録する(読んでから 1 件足して書く。Docs/22_Storage.md §4)。混合では回答ログに from: "all" を付ける
  * @property {(key: string) => Promise<void>} toggleStar 語の印を付け外す(answer と同じく元の言語の単語帳に書く)
+ * @property {import('./todayCount.js').TodayCount} todayCount 今日の回答した語と回答数(画面で開ける言語すべての合計)
  * @property {(w: Word) => Settings} speechOf 語を読み上げるときの設定(混合では、語の言語の単語帳で選んだ声にする)
  */
 

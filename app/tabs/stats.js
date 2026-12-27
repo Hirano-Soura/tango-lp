@@ -6,6 +6,7 @@ import { allStats, sortStats, statsCsv, firstDates } from '../../core/review.js'
 import { sessionsOf } from '../../core/book.js';
 import { transBadge, jaHtml, headHtml, posChips } from '../wordForm.js';
 import { PAGE } from '../lang.js';
+import { countBoxes, unreadNote } from '../todayCount.js';
 import { SCORE_SCHEMES, DEFAULT_SCHEME, isScoreScheme, scoreOf } from '../../core/scoreOrder.js';
 
 /** @typedef {import('../dom.js').Ctx} Ctx */
@@ -36,7 +37,12 @@ export function render(ctx) {
   const now = Date.now();
   const recall = (/** @type {import('../../core/review.js').Stat} */ s) => scoreOf(book, s.w, SCORE_SCHEMES[schemeId], now).R;
 
-  let h = `<div class="sumgrid">
+  const day = ctx.todayCount;
+  let h = `<h2 class="sumhead">今日</h2>
+  <div class="sumgrid today" id="sum-today">${countBoxes(day)}</div>
+  <p class="meta sumnote">${esc(day.scope)}の合計です。今日答えたあとに単語帳から消した語も数えます。${unreadNote(day)}</p>
+  <h2 class="sumhead">これまで</h2>
+  <div class="sumgrid" id="sum-all">
     <div class="sumbox"><b>${book.words.length}</b><span>単語帳の語数</span></div>
     <div class="sumbox"><b>${answered.length}</b><span>回答した語</span></div>
     <div class="sumbox"><b>${total}</b><span>回答数(今の単語帳の語)</span></div>
