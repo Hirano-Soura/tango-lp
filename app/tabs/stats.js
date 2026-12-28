@@ -3,6 +3,7 @@
 
 import { esc, actionOf, download } from '../dom.js';
 import { allStats, sortStats, statsCsv, firstDates } from '../../core/review.js';
+import { answersCsv } from '../../core/answerRows.js';
 import { sessionsOf } from '../../core/book.js';
 import { transBadge, jaHtml, headHtml, posChips } from '../wordForm.js';
 import { PAGE } from '../lang.js';
@@ -53,7 +54,10 @@ export function render(ctx) {
     ${Object.entries(SORT).map(([k, l]) => `<button class="${sortBy === k ? 'on' : ''}" data-action="sort" data-v="${k}">${l}</button>`).join('')}
     <button class="${onlyAnswered ? 'on' : ''}" data-action="scope">回答した語だけ</button>
     <button data-action="csv"${all.length ? '' : ' disabled'}>CSV を保存</button>
-  </div>`;
+    <button data-action="answers">回答の履歴を CSV で保存</button>
+  </div>
+  <p class="meta">回答の履歴は 1 回答 1 行です(単語・日付・結果)。結果は、ok =「わかる」で正解、mis =「わかる」で不正解、no =「わからない」。</p>
+  <p class="msg err" id="answers-msg" role="alert" hidden></p>`;
   if (!rows.length) {
     h += `<p class="empty">${all.length ? 'まだ回答した語がありません。学習タブで解くと、ここに記録が出ます。' : '単語帳が空です。'}</p>`;
   } else {
@@ -74,6 +78,10 @@ export function render(ctx) {
     if (!el) return;
     if (el.dataset.action === 'sort') sortBy = /** @type {StatSort} */ (el.dataset.v);
     if (el.dataset.action === 'scope') onlyAnswered = !onlyAnswered;
+    if (el.dataset.action === 'answers') {
+      saveAnswers(ctx);
+      return;
+    }
     if (el.dataset.action === 'csv') {
       // Excel で文字化けしないよう、BOM はファイルに書き出すここで付ける
       // 混合の単語帳は、ファイル名にページの名前を入れ、言語の列を足す
@@ -83,4 +91,21 @@ export function render(ctx) {
     }
     ctx.rerender();
   };
+}
+
+/**
+ * 回答の履歴(1 回答 1 行)を CSV で保存する。1 つの言語の単語帳ではその言語、混合では全言語の分。
+ * @param {Ctx} ctx
+ */
+async function saveAnswers(ctx) {
+  const msg = /** @type {HTMLElement} */ (ctx.root.querySelector('#answers-msg'));
+  msg.hidden = true;
+  try {
+    const rows = await ctx.answerRows();
+    if (!rows.length) throw new Error('まだ回答がありません');
+    download(`tango-drill_回答の履歴_${PAGE.id}_${ctx.today}.csv`, String.fromCharCode(0xfeff) + answersCsv(rows), 'text/csv');
+  } catch (e) {
+    msg.textContent = '保存できませんでした: ' + (e instanceof Error ? e.message : String(e));
+    msg.hidden = false;
+  }
 }

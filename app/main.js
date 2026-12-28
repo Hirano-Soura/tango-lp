@@ -88,6 +88,10 @@ async function main() {
   } else {
     loaded = await storage.load(today());
   }
+  // 回答の記録(1 回答 1 行)に、まだ写していない回答を足す。失敗しても学習は止めない(CSV を保存するときにもう一度写す)
+  const answerStores = mixed ? mixed.stores : [storage];
+  const syncAnswers = () => Promise.all(answerStores.map((s) => s.syncAnswers(today())));
+  syncAnswers().catch(() => {});
   const app = {
     book: loaded.book,
     settings: await storage.loadSettings(),
@@ -200,6 +204,11 @@ async function main() {
       const m = mixed ? { ...meta, from: PAGE.id } : meta;
       await updateOne(keyOf(w), (b, k) => ({ ...b, records: recordAnswer(b.records, k, ok, self, at, m) }));
       render();
+    },
+    async answerRows() {
+      await syncAnswers();
+      const parts = await Promise.all(answerStores.map((s) => s.answers()));
+      return parts.flatMap((rows, i) => rows.map((r) => ({ ...r, lang: BOOK_LANGS[i].id })));
     },
     async toggleStar(key) {
       await updateOne(key, (b, k) => toggleStar(b, k));

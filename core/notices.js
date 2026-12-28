@@ -16,6 +16,17 @@
 /** @type {readonly Readonly<Notice>[]} */
 export const NOTICES = Object.freeze([
   {
+    id: '2026-12-28-answer-history',
+    date: '2026-12-28',
+    version: '0.38.0',
+    title: '回答の履歴を CSV で保存できるようになりました',
+    important: false,
+    body: [
+      '「記録」タブの「回答の履歴を CSV で保存」で、いつ・どの単語に・どう答えたかを 1 回答 1 行の表にして保存できます。結果は 3 種類で、ok は「わかる」で正解、mis は「わかる」で不正解、no は「わからない」です。',
+      'これまでの回答も、日時の残っているものは入ります。履歴は端末のブラウザの中にだけ置き、外部には送信しません。',
+    ],
+  },
+  {
     id: '2026-12-28-wrong-slot',
     date: '2026-12-28',
     version: '0.38.0',
