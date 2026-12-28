@@ -4,6 +4,7 @@
 
 import { keyOf, nsOf, isPhrase } from './word.js';
 import { answerLog } from './review.js';
+import { shuffle } from './random.js';
 
 /** @typedef {import('./word.js').Word} Word */
 /** @typedef {import('./random.js').Rng} Rng */
@@ -14,13 +15,14 @@ import { answerLog } from './review.js';
 const HOUR = 3600 * 1000;
 
 /**
- * 3 つの方式で共通の値(設計書 §3.2・§3.3・§11。どれも仮値)。
+ * 3 つの方式で共通の値(設計書 §3.2・§3.3・§11・§14。どれも仮値)。
  * - S0: 不知のときの推定の安定度(時間)
  * - NEW_RATE: 各問で新語の枠を使う確率
  * - WEEK_DAYS: 今週枠の対象 = 最も新しい追加日と、その WEEK_DAYS 日前までに足した語(混合の単語帳では言語ごとに求めて合わせる)
  * - PREV_DEFAULT: 前の学習日が無いときに、新語停止の判定で使う問題数(模擬の初期値)
+ * - WRONG_AFTER: 誤答枠の対象にする、最後に間違えてからの時間(時間)。これより新しい誤答は優先度の順で出し直される
  */
-export const SCORE_COMMON = Object.freeze({ S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, PREV_DEFAULT: 30 });
+export const SCORE_COMMON = Object.freeze({ S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, PREV_DEFAULT: 30, WRONG_AFTER: 24 });
 
 /**
  * 出題方式のハイパーパラメータの組(設計書 §6)。名前は版を含み、回答ログの scheme に残る。
@@ -38,17 +40,29 @@ export const SCORE_COMMON = Object.freeze({ S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, 
  * @property {number} m
  * @property {number} w
  * @property {number} a
+ * @property {number} [wrong] 誤答枠の確率(設計書 §14)。無ければ枠を使わない
  */
 
 /** @type {Readonly<Record<string, Readonly<ScoreScheme>>>} */
 export const SCORE_SCHEMES = Object.freeze({
-  'G-v2': Object.freeze({ label: 'おすすめ', desc: '期限を過ぎてしばらくたった語から出し、今週足した語を多めに混ぜます。初めから知っていた語(初めての回答で「わかる」と答えて正解した語)は約 40 日あとに回します。', c: 13, rStar: 0.74, m: 0.43, w: 0.58, a: 120 }),
+  'G-v2': Object.freeze({ label: 'おすすめ', desc: '期限を過ぎてしばらくたった語から出し、今週足した語を多めに混ぜます。初めから知っていた語(初めての回答で「わかる」と答えて正解した語)は約 40 日あとに回します。前に間違えたままの語を出し直す枠は、効果を確かめるため、日によって使ったり使わなかったりします。', c: 13, rStar: 0.74, m: 0.43, w: 0.58, a: 120 }),
   'E-v1': Object.freeze({ label: '早め重視', desc: '期限が来たばかりの語(まだ思い出せるうちの語)から出します。', c: 1, rStar: 0.85, m: 1, w: 0.25, a: 4 }),
   'C-v1': Object.freeze({ label: '取りこぼし重視', desc: '期限を最も過ぎた語(いちばん忘れていそうな語)から出します。今週足した語を多めに混ぜる枠は使いません。', c: 1e12, rStar: 0.85, m: 1, w: 0, a: 4 }),
 });
 
 /** 既定の出題方式(設計書 §6) */
 export const DEFAULT_SCHEME = 'G-v2';
+
+/**
+ * 誤答枠の効果を測るための、日ごとの切り替え(設計書 §14)。枠を使う日と使わない日を無作為に割り当てる。
+ * 割り当ては日付だけから決まるので、どの端末でも同じ日は同じになり、回答ログの日時から計算し直せる。
+ * 計算し直せなくなるので、始めたあとで seed・block・dayStart・割り当ての式を変えない。変えるなら name も変える。
+ * - scheme: 切り替える方式。使わない日はこの名前、使う日は name を回答ログの scheme に残す(使わない日の出題はこの方式そのもの)
+ * - rate: 使う日の誤答枠の確率
+ * - block: この日数ごとに、使う日と使わない日を同じ数だけ入れて混ぜる
+ * - dayStart: 学習の日が変わる時刻(端末の時刻の時)。0 時をまたぐ学習の途中で切り替わらないように 4 時にする
+ */
+export const WRONG_TRIAL = Object.freeze({ scheme: 'G-v2', name: 'G-v3', rate: 0.2, block: 4, dayStart: 4, seed: 20261228 });
 
 /** これより大きい c は案C(c → ∞)とみなす。今日の残りの数え方だけに使う */
 const C_INFINITE = 1e6;
@@ -119,6 +133,7 @@ export function priority(x, c) {
  * @property {Word} word
  * @property {string} key
  * @property {boolean} seen
+ * @property {boolean} wrong 最後の回答が不正解(思い違いか不知)か
  * @property {number | null} S 推定の安定度(時間)
  * @property {number | null} dt 最後に答えてからの時間(時間)
  * @property {number | null} x 期限比 Δt / I
@@ -155,12 +170,12 @@ function lastTime(book, key, entries) {
 export function scoreOf(book, word, scheme, now) {
   const key = keyOf(word);
   const entries = answerLog(book.records, key);
-  if (!entries.length) return { word, key, seen: false, S: null, dt: null, x: null, P: null, R: null };
+  if (!entries.length) return { word, key, seen: false, wrong: false, S: null, dt: null, x: null, P: null, R: null };
   const S = /** @type {number} */ (stabilityOf(entries, scheme.a));
   const lt = lastTime(book, key, entries);
   const dt = lt === null ? Infinity : Math.max(0, (now - lt) / HOUR);
   const x = dt / (S * Math.log(1 / scheme.rStar));
-  return { word, key, seen: true, S, dt, x, P: priority(x, scheme.c), R: Math.exp(-dt / S) };
+  return { word, key, seen: true, wrong: outcomeOf(entries[entries.length - 1]) !== 'ok', S, dt, x, P: priority(x, scheme.c), R: Math.exp(-dt / S) };
 }
 
 /**
@@ -205,6 +220,53 @@ function daysBefore(date, n) {
 }
 
 /**
+ * 学習の日の番号(暦の日ごとに 1 増える整数)。端末の時刻の WRONG_TRIAL.dayStart 時に変わる。
+ * @param {number} now 時刻(ミリ秒)
+ */
+export function trialDay(now) {
+  const d = new Date(now);
+  const day = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / (24 * HOUR);
+  return d.getHours() < WRONG_TRIAL.dayStart ? day - 1 : day;
+}
+
+/**
+ * 誤答枠を使う日か。block 日ごとに、使う日と使わない日を同じ数だけ並べて混ぜる。
+ * @param {number} day trialDay の番号
+ */
+export function wrongSlotOn(day) {
+  const { block, seed } = WRONG_TRIAL;
+  const b = Math.floor(day / block);
+  return shuffle(Array.from({ length: block }, (_, i) => i < block / 2), seeded(seed + b))[day - b * block];
+}
+
+/**
+ * 種を決めた乱数(mulberry32)。
+ * @param {number} seed
+ * @returns {Rng}
+ */
+function seeded(seed) {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * 選ばれている方式を、その時刻に実際に使う設定と、回答ログに残す版の名前にする(日ごとの切り替え)。
+ * @param {string} id SCORE_SCHEMES の鍵
+ * @param {number} now 時刻(ミリ秒)
+ * @returns {{ name: string, scheme: Readonly<ScoreScheme> }}
+ */
+export function schemeAt(id, now) {
+  const scheme = SCORE_SCHEMES[id];
+  if (id !== WRONG_TRIAL.scheme || !wrongSlotOn(trialDay(now))) return { name: id, scheme };
+  return { name: WRONG_TRIAL.name, scheme: { ...scheme, wrong: WRONG_TRIAL.rate } };
+}
+
+/**
  * @typedef {object} PickOptions
  * @property {ScoreScheme} scheme
  * @property {number} now 今の時刻(ミリ秒)
@@ -217,15 +279,16 @@ function daysBefore(date, n) {
 
 /**
  * 次に出す語と、どこから出したか。
- * - via: score = 優先度の順 / new = 新語の枠 / week = 今週枠
+ * - via: score = 優先度の順 / new = 新語の枠 / week = 今週枠 / wrong = 誤答枠
  * @typedef {object} Pick
  * @property {WordScore} item
- * @property {'score' | 'new' | 'week'} via
+ * @property {'score' | 'new' | 'week' | 'wrong'} via
  */
 
 /**
  * 次に出す 1 語を選ぶ(設計書 §3.3・§3.4・§4)。単語帳の語だけを出す(INV-5)。出せる語が無ければ null。
  * 乱数を引く順序は模擬(Knowledge の exp/band.py の run)と同じ: 今週枠 → (枠の中で 0.5)/ 新語の枠。
+ * 誤答枠を使う設定(wrong)では、その前に 1 回引く。
  * @param {Book} book
  * @param {PickOptions} opts
  * @returns {Pick | null}
@@ -244,6 +307,13 @@ export function pickNext(book, opts) {
   // 未出題の語は追加日の古い順(同じ日は単語帳の並び順)
   const unseen = sortByAdded(book, items.filter((s) => !s.seen));
   const seen = items.filter((s) => s.seen);
+
+  // 誤答枠: 最後の回答が不正解で WRONG_AFTER 時間を過ぎた語のうち、最も新しく間違えた語。
+  // 数日前に間違えた語は、優先度では期限の来た正解済みの語に負け続けるため(設計書 §14)
+  if (sc.wrong && rng() < sc.wrong) {
+    const old = seen.filter((s) => s.wrong && /** @type {number} */ (s.dt) > SCORE_COMMON.WRONG_AFTER);
+    if (old.length) return { item: old.reduce((a, b) => (/** @type {number} */ (b.dt) < /** @type {number} */ (a.dt) ? b : a)), via: 'wrong' };
+  }
 
   // 今週枠: 最も新しい追加日と、その WEEK_DAYS 日前までに足した語。
   // 混合の単語帳(?lang=all)では、言語の印ごとに最も新しい追加日を求め、各言語の今週の語を合わせる(印の無い単語帳では 1 つの束)

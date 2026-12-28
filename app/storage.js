@@ -5,6 +5,7 @@
 
 import { toBackup, readBackup } from '../core/backup.js';
 import { emptyBook } from '../core/book.js';
+import { addedRows, missingRows } from '../core/answerRows.js';
 import { DEFAULT_SCHEME } from '../core/scoreOrder.js';
 import { LANG } from './lang.js';
 
@@ -27,6 +28,15 @@ const BOOK = 'book';
 const UNDO = 'undo';
 /** 設定。単語帳とは別に置き、バックアップには入れない(端末ごとの好み) */
 const SETTINGS = 'settings';
+/**
+ * 回答の記録(1 回答 1 行。core/answerRows.js の AnswerRow)。1 行を 1 つのキー [ANSWER, 日時, 語の鍵] に置き、足すだけで書き換えない。
+ * データベースの版は上げない(同じ kv に置く。前の版のアプリは、このキーを読まずにそのまま残す)。Docs/22_Storage.md §4.1
+ */
+const ANSWER = 'answer';
+/** @param {import('../core/answerRows.js').AnswerRow} r */
+const answerKey = (r) => [ANSWER, r.t, r.key];
+/** 回答の記録のキーの範囲(配列のキーは、どの配列よりも空の配列を後ろの要素に持つものが大きい) */
+const answerRange = () => IDBKeyRange.bound([ANSWER], [ANSWER, []]);
 
 /**
  * 設定。項目を足すときは DEFAULT_SETTINGS にも足す(保存してある古い設定に無い項目は既定値で補う)。
@@ -69,6 +79,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
  * @property {(book: Book) => Promise<void>} restore 今の単語帳を退避してから、渡した単語帳で置き換える(C1)
  * @property {() => Promise<boolean>} canUndo 復元の直前の単語帳が退避してあるか
  * @property {() => Promise<void>} undoRestore 退避した単語帳に戻し、退避を消す。復元のあとの変更は消える
+ * @property {() => Promise<import('../core/answerRows.js').AnswerRow[]>} answers 回答の記録(1 回答 1 行。日時の古い順)。update が回答と同じ書き込みで足す
+ * @property {(today: string) => Promise<number>} syncAnswers 単語帳の回答ログにあって回答の記録に無い分を写す(この記録を入れる前の回答・復元した単語帳の回答)。写した行数を返す
  * @property {() => Promise<Settings>} loadSettings 保存してある設定。無い項目・型の違う項目は既定値で補う
  * @property {(settings: Settings) => Promise<void>} saveSettings
  * @property {() => void} close
@@ -118,7 +130,10 @@ export async function openStorage(factory, opts = {}) {
               }
               const changed = fn(cur);
               next = changed ?? cur;
-              if (changed) s.put(toBackup(changed, now(), lang), BOOK);
+              if (changed) {
+                s.put(toBackup(changed, now(), lang), BOOK);
+                for (const r of addedRows(cur.records, changed.records)) s.put(r, answerKey(r));
+              }
             } catch (e) {
               // 読めない・変えられないときは何も書かない(読めない中身を空の単語帳で上書きしない)
               fail = e;
@@ -167,6 +182,30 @@ export async function openStorage(factory, opts = {}) {
         if (missing) throw new Error('元に戻す単語帳がありません');
         throw e;
       }
+    },
+
+    answers() {
+      return request(db, (s) => s.getAll(answerRange()));
+    },
+
+    async syncAnswers(today) {
+      let n = 0;
+      await write(db, (s) => {
+        const raw = s.get(BOOK);
+        const keys = s.getAllKeys(answerRange());
+        // 要求は出した順に終わるので、ここでは raw も届いている
+        keys.onsuccess = () => {
+          if (raw.result === undefined) return;
+          const { book } = readBackup(raw.result, { today, lang });
+          if (!book) return; // 読めない単語帳は load が知らせる
+          const known = new Set(/** @type {string[][]} */ (/** @type {unknown} */ (keys.result)).map((k) => k[1]));
+          for (const r of missingRows(book.records, known)) {
+            s.put(r, answerKey(r));
+            n++;
+          }
+        };
+      });
+      return n;
     },
 
     async loadSettings() {
@@ -221,8 +260,19 @@ function openDb(factory, name) {
  * @returns {Promise<unknown>}
  */
 function get(db, key) {
+  return request(db, (s) => s.get(key));
+}
+
+/**
+ * 1 回の読み取り。
+ * @template T
+ * @param {IDBDatabase} db
+ * @param {(store: IDBObjectStore) => IDBRequest<T>} body
+ * @returns {Promise<T>}
+ */
+function request(db, body) {
   return new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+    const req = body(db.transaction(STORE, 'readonly').objectStore(STORE));
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });

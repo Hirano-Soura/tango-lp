@@ -96,7 +96,7 @@ test('混合の学習: 両方の言語の語を出し、答えた記録はその
   await page.getByRole('button', { name: 'わからない', exact: true }).click();
   const first = [...Object.values((await langBook(page, 'en', 'load')).records.log ?? {}), ...Object.values((await langBook(page, 'de', 'load')).records.log ?? {})].flat();
   expect(first).toHaveLength(1);
-  expect(first[0]).toMatchObject({ scheme: 'G-v2', from: 'all' });
+  expect(first[0]).toMatchObject({ scheme: expect.stringMatching(/^G-v[23]$/), from: 'all' });
   expect(typeof first[0].P === 'number' || first[0].P === 'new' || first[0].P === 'week').toBe(true);
   // 追加日の古い順(順番が決まる)で全語: ドイツ語(12-15)の 2 語 → 英語(12-16)の 2 語
   await page.getByRole('button', { name: '中断' }).click();
@@ -136,7 +136,7 @@ test('混合の学習: 両方の言語の語を出し、答えた記録はその
   await page.getByRole('button', { name: '始める' }).click();
   await page.getByRole('button', { name: 'わからない', exact: true }).click();
   const de2 = await langBook(page, 'de', 'load');
-  const g = Object.values(de2.records.log ?? {}).flat().filter((e) => e.scheme === 'G-v2');
+  const g = Object.values(de2.records.log ?? {}).flat().filter((e) => /^G-v[23]$/.test(e.scheme));
   expect(g.filter((e) => e.from === undefined)).toHaveLength(1);
 });
 

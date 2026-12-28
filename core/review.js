@@ -435,7 +435,7 @@ export const CSV_COLUMNS = Object.freeze([
  * CSV の 1 セル。区切り・引用符・改行を含むなら引用符で囲む。
  * @param {unknown} v
  */
-function csvCell(v) {
+export function csvCell(v) {
   const s = String(v == null ? '' : v);
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
