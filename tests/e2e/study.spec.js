@@ -162,9 +162,9 @@ test('スコア出題(既定の案G): 1 問ずつ出し、回答ログに方式�
     await page.getByRole('button', { name: '次の問題 →' }).click();
   }
   const book = await storedBook(page);
-  const logs = Object.values(book.records.log ?? {}).flat().filter((e) => e.scheme === 'G-v2');
+  const logs = Object.values(book.records.log ?? {}).flat().filter((e) => /^G-v[23]$/.test(e.scheme)); // 版の名前は日ごとの切り替えで変わる(T-5.19)
   expect(logs).toHaveLength(3);
-  for (const e of logs) expect(typeof e.P === 'number' || e.P === 'new' || e.P === 'week').toBe(true);
+  for (const e of logs) expect(typeof e.P === 'number' || ['new', 'week', 'wrong'].includes(String(e.P))).toBe(true);
   // 開き直して始める: 最後に答えた語(3 問目)は先頭に来ない
   await page.reload();
   await tab(page, '学習').click();

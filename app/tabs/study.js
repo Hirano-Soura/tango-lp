@@ -11,7 +11,7 @@ import { keyOf, isPhrase, KIND_NAMES } from '../../core/word.js';
 import { sessionsOf } from '../../core/book.js';
 import { reviewMix, baseDate, answerCount, answerLog, missOften, stage1Record, stage2Judge, statOf } from '../../core/review.js';
 import { studyOrder } from '../../core/studyOrder.js';
-import { SCORE_SCHEMES, DEFAULT_SCHEME, isScoreScheme, pickNext, scoreSummary, loggedP, lastAnsweredKey } from '../../core/scoreOrder.js';
+import { SCORE_SCHEMES, DEFAULT_SCHEME, isScoreScheme, schemeAt, pickNext, scoreSummary, loggedP, lastAnsweredKey } from '../../core/scoreOrder.js';
 import { fixationChange } from '../../core/fixation.js';
 import { buildChoices, quizModes } from '../../core/distractors.js';
 import { BUILTIN_VOCAB } from '../../core/builtinVocab.js';
@@ -35,7 +35,7 @@ import { countBoxes, unreadNote } from '../todayCount.js';
  * スコア出題(score に方式の名前)では items を 1 問ずつ足す。直前に答えた語と、この回にカードで見せた語(記録に入らない)は
  * 次の語に選ばない(core の pickNext の exclude)。
  * @typedef {object} Quiz
- * @property {{ word: Word, group: Group | null, pick?: Pick }[]} items
+ * @property {{ word: Word, group: Group | null, pick?: Pick, scheme?: string }[]} items scheme は回答ログに残す版の名前(スコア出題だけ)
  * @property {string | null} score スコア出題の方式の名前(SCORE_SCHEMES の鍵)。それ以外は null
  * @property {string[]} skip この回にカードで見せ、記録に入らなかった語の鍵(スコア出題で次に選ばない)
  * @property {string | null} lastKey 直前に答えた語の鍵(スコア出題で次に選ばない)
@@ -238,9 +238,12 @@ function start(ctx) {
 function nextScoreItem(ctx, qz) {
   if (!qz.score || qz.idx < qz.items.length) return;
   const exclude = new Set(qz.lastKey ? [...qz.skip, qz.lastKey] : qz.skip);
-  const p = pickNext(ctx.book, { scheme: SCORE_SCHEMES[qz.score], now: Date.now(), kind: st.kind, exclude, lastKey: qz.lastKey ?? undefined });
+  const now = Date.now();
+  // 選んだときの版の名前を問題と一緒に持つ(日ごとの切り替え。答えるのが次の日になっても、選んだ設定の名前で記録する)
+  const { name, scheme } = schemeAt(qz.score, now);
+  const p = pickNext(ctx.book, { scheme, now, kind: st.kind, exclude, lastKey: qz.lastKey ?? undefined });
   // カードで見せた語しか残っていなければ一巡とする(カードは記録が変わらないので、続けると同じ語を出し続ける)
-  if (p && !qz.skip.includes(p.item.key)) qz.items.push({ word: p.item.word, group: null, pick: p });
+  if (p && !qz.skip.includes(p.item.key)) qz.items.push({ word: p.item.word, group: null, pick: p, scheme: name });
 }
 
 /** 次の問題へ進むときに消す状態 */
@@ -500,9 +503,9 @@ function record(ctx, w, r) {
   qz.recorded = true;
   const at = new Date().toISOString();
   qz.at = at;
-  const pick = qz.items[qz.idx]?.pick;
+  const { pick, scheme } = qz.items[qz.idx] ?? {};
   // 回答ログに出題方式と優先度を残す(スコア出題以外は方式の名前だけ。Docs/21_Quiz.md §6)
-  const meta = { scheme: qz.score ?? /** @type {string} */ (st.source), P: pick ? loggedP(pick) : null };
+  const meta = { scheme: scheme ?? qz.score ?? /** @type {string} */ (st.source), P: pick ? loggedP(pick) : null };
   // 語の元の言語の単語帳に、読んでから 1 件足して書く(混合では回答ログに from も付く。app/main.js)
   return ctx.answer(w, r.ok, r.self, at, meta);
 }

@@ -82,7 +82,7 @@ test('「わからない」のあとに選んだものは記録に入らない(1
   expect(book.records).toEqual({
     hist: { 'itinerary|': [0] }, self: { 'itinerary|': [0] }, last: { 'itinerary|': expect.any(String) },
     // 回答ログ: 既定の出題(案G)で、まだ出していない語を新語の枠か今週枠から出した
-    log: { 'itinerary|': [{ t: book.records.last?.['itinerary|'], self: 0, hist: 0, scheme: 'G-v2', P: expect.stringMatching(/^(new|week)$/) }] },
+    log: { 'itinerary|': [{ t: book.records.last?.['itinerary|'], self: 0, hist: 0, scheme: expect.stringMatching(/^G-v[23]$/), P: expect.stringMatching(/^(new|week)$/) }] },
   });
   // 最後に回答した日時は、記録した時刻(今)
   expect(Math.abs(Date.parse(book.records.last?.['itinerary|'] ?? '') - Date.now())).toBeLessThan(60_000);

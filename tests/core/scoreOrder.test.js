@@ -6,7 +6,7 @@ import { recordAnswer, answerLog, emptyRecords } from '../../core/review.js';
 import { moveKeys } from '../../core/book.js';
 import {
   SCORE_SCHEMES, SCORE_COMMON, DEFAULT_SCHEME, isScoreScheme, stabilityOf, priority, scoreOf, pickNext, prevDayCount,
-  scoreSummary, loggedP, outcomeOf, lastAnsweredKey,
+  scoreSummary, loggedP, outcomeOf, lastAnsweredKey, WRONG_TRIAL, trialDay, wrongSlotOn, schemeAt,
 } from '../../core/scoreOrder.js';
 
 /** @typedef {import('../../core/book.js').Book} Book */
@@ -68,7 +68,7 @@ test('設定: 既定は案G(G-v2)で、§6 の値を持つ。案E は c = 1、�
     assert.doesNotMatch(sc.label + sc.desc, /案|G-v|E-v|C-v/, `${id} の画面の文言`);
   }
   assert.equal(new Set(Object.values(SCORE_SCHEMES).map((sc) => sc.label)).size, Object.keys(SCORE_SCHEMES).length, '名前が重ならない');
-  assert.deepEqual({ ...SCORE_COMMON }, { S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, PREV_DEFAULT: 30 });
+  assert.deepEqual({ ...SCORE_COMMON }, { S0: 2, NEW_RATE: 0.2, WEEK_DAYS: 6, PREV_DEFAULT: 30, WRONG_AFTER: 24 });
   assert.equal(isScoreScheme('G-v2'), true);
   assert.equal(isScoreScheme('mix'), false);
   assert.equal(isScoreScheme('toString'), false);
@@ -332,4 +332,109 @@ test('今日の残り: 案G と案E は x ≥ c、案C は x ≥ 1 の語を数�
   assert.deepEqual(scoreSummary(b, G, NOW), { left: 1, due: 2, unseen: 1 });
   assert.deepEqual(scoreSummary(b, C, NOW), { left: 2, due: 2, unseen: 1 });
   assert.deepEqual(scoreSummary(b, E, NOW).left, scoreSummary(b, E, NOW).due);
+});
+
+// --- 誤答枠と、日ごとの切り替え(設計書 §14) -------------------------------------------------
+
+/** 誤答枠を使う日の設定 */
+const GW = Object.freeze({ ...G, wrong: WRONG_TRIAL.rate });
+/** 渡した値を順に返す乱数 */
+const seqOf = (/** @type {number[]} */ a) => { let i = 0; return () => a[i++ % a.length]; };
+
+test('誤答枠: 最後の回答が不正解で 24 時間を過ぎた語のうち、最も新しく間違えた語を出す', () => {
+  let b = bookOf([['old', '2026-11-01'], ['mid', '2026-11-01'], ['fresh', '2026-11-01'], ['good', '2026-11-01'], ['fixed', '2026-11-01']]);
+  b = answer(b, 'old', 'no', NOW - 40 * 24 * H);
+  b = answer(b, 'mid', 'mis', NOW - 10 * 24 * H);
+  b = answer(b, 'fresh', 'no', NOW - 23 * H);
+  b = answer(b, 'good', 'ok', NOW - 12 * 24 * H);
+  b = answer(answer(b, 'fixed', 'no', NOW - 9 * 24 * H), 'fixed', 'ok', NOW - 8 * 24 * H);
+  const p = pickNext(b, { scheme: GW, now: NOW, rng: seqOf([0.1, 0.99, 0.99]) });
+  assert.equal(p?.via, 'wrong');
+  assert.equal(p?.item.key, 'mid|名');
+  assert.equal(loggedP(/** @type {import('../../core/scoreOrder.js').Pick} */ (p)), 'wrong');
+  // 24 時間ちょうどはまだ入らず、過ぎたら入る
+  const at = NOW - 23 * H;
+  assert.equal(pickNext(b, { scheme: GW, now: at + 24 * H, rng: seqOf([0.1, 0.99, 0.99]) })?.item.key, 'mid|名');
+  assert.equal(pickNext(b, { scheme: GW, now: at + 24 * H + 1, rng: seqOf([0.1, 0.99, 0.99]) })?.item.key, 'fresh|名');
+  // 除いた語は出さない
+  assert.equal(pickNext(b, { scheme: GW, now: NOW, rng: seqOf([0.1, 0.99, 0.99]), exclude: new Set(['mid|名']) })?.item.key, 'old|名');
+  // 枠を引かなければ、これまでどおり優先度の順
+  assert.equal(pickNext(b, { scheme: GW, now: NOW, rng: noFrame })?.via, 'score');
+});
+
+test('誤答枠: 対象の語が無ければ、枠を引いてもこれまでの選び方に進む', () => {
+  const b = answer(bookOf([['a', '2026-11-01']]), 'a', 'ok', NOW - 100 * H);
+  assert.equal(pickNext(b, { scheme: GW, now: NOW, rng: seqOf([0.1, 0.99, 0.99]) })?.via, 'score');
+});
+
+test('誤答枠: 数日前に間違えた語は、枠が無いと期限の来た正解済みの語に負け続ける(枠を足した理由)', () => {
+  let b = bookOf([['bad', '2026-11-01'], ['good', '2026-11-01'], ['good2', '2026-11-01']]);
+  b = answer(answer(answer(b, 'bad', 'no', NOW - 10 * 24 * H), 'good', 'ok', NOW - 12 * 24 * H), 'good2', 'ok', NOW - 11 * 24 * H);
+  const P = (/** @type {string} */ en) => /** @type {number} */ (scoreOf(b, w(en), G, NOW).P);
+  assert.ok(P('bad') < P('good') && P('bad') < P('good2'));
+});
+
+test('枠を使わない設定では乱数を余分に引かない(枠なしの日の出題は G-v2 と同じ)', () => {
+  const b = answer(bookOf([['a', '2026-11-01'], ['n', '2026-11-01']]), 'a', 'no', NOW - 100 * H);
+  for (const sc of [G, E, C]) {
+    let n = 0;
+    pickNext(b, { scheme: sc, now: NOW, rng: () => { n++; return 0.99; } });
+    assert.equal(n, 2);
+  }
+});
+
+test('誤答枠の頻度は、対象の語が十分あれば約 20%', () => {
+  let b = bookOf(Array.from({ length: 10 }, (_, i) => /** @type {[string, string]} */ (['x' + i, '2026-11-01'])));
+  for (let i = 0; i < 10; i++) b = answer(b, 'x' + i, i < 5 ? 'no' : 'ok', NOW - (200 + i) * H);
+  // 線形合同法の決まった乱数
+  let s = 12345;
+  const rng = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  let k = 0;
+  const N = 4000;
+  for (let i = 0; i < N; i++) if (pickNext(b, { scheme: GW, now: NOW, rng })?.via === 'wrong') k++;
+  assert.ok(Math.abs(k / N - 0.2) < 0.03, `${k / N}`);
+});
+
+test('日の割り当て: 4 日ごとに枠あり 2 日・なし 2 日で、並びはブロックごとに変わる', () => {
+  const day0 = Math.floor(Date.parse('2026-12-28T00:00:00Z') / (24 * H));
+  const start = Math.ceil(day0 / WRONG_TRIAL.block) * WRONG_TRIAL.block;
+  const patterns = new Set();
+  let on = 0;
+  for (let k = 0; k < 100; k++) {
+    const p = Array.from({ length: WRONG_TRIAL.block }, (_, i) => (wrongSlotOn(start + k * WRONG_TRIAL.block + i) ? 1 : 0));
+    assert.equal(p.reduce((/** @type {number} */ a, x) => a + x, 0), WRONG_TRIAL.block / 2, `ブロック ${k}: ${p}`);
+    patterns.add(p.join(''));
+    on += p[0];
+  }
+  assert.equal(patterns.size, 6, '6 通りの並びがすべて出る');
+  assert.ok(on > 30 && on < 70, `ブロックの初日が枠ありの割合 ${on}`);
+});
+
+test('日の割り当て: 学習の日は端末の時刻の 4 時に変わり、同じ日のうちは変わらない', () => {
+  const at = (/** @type {string} */ t) => trialDay(new Date(t).getTime());
+  assert.equal(at('2027-01-05T03:59:59'), at('2027-01-04T04:00:00'));
+  assert.equal(at('2027-01-05T04:00:00'), at('2027-01-04T04:00:00') + 1);
+  assert.equal(at('2027-01-01T12:00:00') - at('2026-12-31T12:00:00'), 1);
+});
+
+test('schemeAt: おすすめだけを日ごとに切り替え、枠ありの日は G-v3、なしの日は G-v2 と記録する', () => {
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    const now = new Date(2027, 0, 1 + i, 12).getTime();
+    const r = schemeAt('G-v2', now);
+    const on = wrongSlotOn(trialDay(now));
+    assert.equal(r.name, on ? 'G-v3' : 'G-v2');
+    assert.deepEqual(r.scheme, on ? GW : G);
+    seen.add(r.name);
+    assert.deepEqual(schemeAt('E-v1', now), { name: 'E-v1', scheme: E });
+    assert.deepEqual(schemeAt('C-v1', now), { name: 'C-v1', scheme: C });
+  }
+  assert.deepEqual([...seen].sort(), ['G-v2', 'G-v3']);
+  // 画面で選ぶ方式の一覧には出さない
+  assert.equal(isScoreScheme(WRONG_TRIAL.name), false);
+});
+
+test('割り当ての見本: 種や式を変えると、これまでのログの日の割り当てが再計算できなくなる', () => {
+  const got = Array.from({ length: 16 }, (_, i) => (wrongSlotOn(trialDay(new Date(2026, 11, 29 + i, 12).getTime())) ? 1 : 0)).join('');
+  assert.equal(got, '1001010110010101');
 });
